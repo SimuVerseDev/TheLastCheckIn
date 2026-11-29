@@ -506,78 +506,71 @@ void UDayOneAnomalySubsystem::PollCCTVViewing()
 
 bool UDayOneAnomalySubsystem::StartShadowPresentation()
 {
-    TArray<AShadowFigureActor*> Available;
+	ActiveShadowFigures.Reset();
 
-    for (const TWeakObjectPtr<AShadowFigureActor>& WeakFigure
-        : ShadowCandidates)
-    {
-        AShadowFigureActor* Figure = WeakFigure.Get();
+	for (const TWeakObjectPtr<AShadowFigureActor>& WeakFigure : ShadowCandidates)
+	{
+		AShadowFigureActor* Figure = WeakFigure.Get();
 
-        if (!Figure || !Figure->HasActorBegunPlay())
-        {
-            continue;
-        }
+		if (!Figure || !Figure->HasActorBegunPlay())
+		{
+			continue;
+		}
 
-        // 이미 등장 중인 형체는 가져오지 않습니다.
-        if (Figure->IsPresent())
-        {
-            continue;
-        }
+		// 다른 연출에서 이미 사용 중인 형체는 제외
+		if (Figure->IsPresent())
+		{
+			continue;
+		}
 
-        Available.Add(Figure);
-    }
+		ActiveShadowFigures.Add(WeakFigure);
+	}
 
-    if (Available.IsEmpty())
-    {
-        // 대상이 준비되지 않았다면 Waiting 상태를 유지합니다.
-        return false;
-    }
+	if (ActiveShadowFigures.IsEmpty())
+	{
+		return false;
+	}
 
-    // 이번 시간대에는 한 위치만 선택합니다.
-    // CCTV를 껐다 켜도 다시 추첨하지 않습니다.
-    ActiveShadowFigure =
-        Available[FMath::RandRange(0, Available.Num() - 1)];
-
-    UpdateShadowVisibility();
-    return true;
+	UpdateShadowVisibility();
+	return true;
 }
-
 void UDayOneAnomalySubsystem::UpdateShadowVisibility()
 {
-    AShadowFigureActor* Figure = ActiveShadowFigure.Get();
+	for (const TWeakObjectPtr<AShadowFigureActor>& WeakFigure : ActiveShadowFigures)
+	{
+		AShadowFigureActor* Figure = WeakFigure.Get();
 
-    if (!Figure)
-    {
-        return;
-    }
+		if (!Figure)
+		{
+			continue;
+		}
 
-    if (bViewingCCTV)
-    {
-        if (!Figure->IsPresent())
-        {
-            // 기존 메시·머티리얼·CCTV 전용 표시 로직을 재사용합니다.
-            Figure->Appear();
-
-            // 첫날은 관찰용이므로 일반 조준/상호작용 충돌을 끕니다.
-            Figure->SetActorEnableCollision(false);
-        }
-    }
-    else if (Figure->IsPresent())
-    {
-        // CCTV를 끄면 실제 위치에서도 형체가 남지 않도록 숨깁니다.
-        Figure->Disappear();
-    }
+		if (bViewingCCTV)
+		{
+			if (!Figure->IsPresent())
+			{
+				Figure->Appear();
+				Figure->SetActorEnableCollision(false);
+			}
+		}
+		else if (Figure->IsPresent())
+		{
+			Figure->Disappear();
+		}
+	}
 }
 
 void UDayOneAnomalySubsystem::StopShadowPresentation()
 {
-    if (AShadowFigureActor* Figure = ActiveShadowFigure.Get())
-    {
-        Figure->Disappear();
-    }
+	for (const TWeakObjectPtr<AShadowFigureActor>& WeakFigure : ActiveShadowFigures)
+	{
+		if (AShadowFigureActor* Figure = WeakFigure.Get())
+		{
+			Figure->Disappear();
+		}
+	}
 
-    ActiveShadowFigure.Reset();
-	ShadowVisibleSinceSeconds = -1.0;
+	ActiveShadowFigures.Reset();
 }
 
 void UDayOneAnomalySubsystem::ConfigureDoorKnock(
@@ -850,85 +843,89 @@ void UDayOneAnomalySubsystem::ReportPresentationWitnessed(
 
 void UDayOneAnomalySubsystem::CheckShadowWitness()
 {
-    const EDayOneAnomaly Id = EDayOneAnomaly::ShadowFigure;
+	const EDayOneAnomaly Id = EDayOneAnomaly::ShadowFigure;
 
-    if (WitnessedPresentations.Contains(Id))
-    {
-        return;
-    }
+	if (WitnessedPresentations.Contains(Id))
+	{
+		return;
+	}
 
-    UWorld* World = GetWorld();
-    AShadowFigureActor* Figure = ActiveShadowFigure.Get();
-    APlayerController* PC =
-        World ? World->GetFirstPlayerController() : nullptr;
+	if (!bViewingCCTV ||
+		GetProgress(Id).State != EDayOneAnomalyState::Active)
+	{
+		return;
+	}
 
-    if (!bViewingCCTV
-        || GetProgress(Id).State != EDayOneAnomalyState::Active
-        || !Figure
-        || !Figure->IsPresent()
-        || !PC
-        || !PC->PlayerCameraManager)
-    {
-        ShadowVisibleSinceSeconds = -1.0;
-        return;
-    }
+	UWorld* World = GetWorld();
+	APlayerController* PC =
+		World ? World->GetFirstPlayerController() : nullptr;
 
-    FVector Center;
-    FVector Extent;
-    Figure->GetActorBounds(false, Center, Extent);
+	if (!PC || !PC->PlayerCameraManager)
+	{
+		return;
+	}
 
-    FVector2D ScreenPosition;
-    int32 Width = 0;
-    int32 Height = 0;
-    PC->GetViewportSize(Width, Height);
+	int32 Width = 0;
+	int32 Height = 0;
+	PC->GetViewportSize(Width, Height);
 
-    const bool bOnScreen =
-        Width > 0 && Height > 0
-        && PC->ProjectWorldLocationToScreen(Center, ScreenPosition)
-        && ScreenPosition.X >= 0.0
-        && ScreenPosition.X <= Width
-        && ScreenPosition.Y >= 0.0
-        && ScreenPosition.Y <= Height;
+	if (Width <= 0 || Height <= 0)
+	{
+		return;
+	}
 
-    if (!bOnScreen)
-    {
-        ShadowVisibleSinceSeconds = -1.0;
-        return;
-    }
+	for (const TWeakObjectPtr<AShadowFigureActor>& WeakFigure : ActiveShadowFigures)
+	{
+		AShadowFigureActor* Figure = WeakFigure.Get();
 
-    FCollisionQueryParams Params;
-    Params.AddIgnoredActor(Figure);
+		if (!Figure || !Figure->IsPresent())
+		{
+			continue;
+		}
 
-    if (APawn* Pawn = PC->GetPawn())
-    {
-        Params.AddIgnoredActor(Pawn);
-    }
+		FVector Center;
+		FVector Extent;
+		Figure->GetActorBounds(false, Center, Extent);
 
-    FHitResult Hit;
+		FVector2D ScreenPosition;
 
-    const bool bBlocked = World->LineTraceSingleByChannel(
-        Hit,
-        PC->PlayerCameraManager->GetCameraLocation(),
-        Center,
-        ECC_Visibility,
-        Params);
+		const bool bOnScreen =
+			PC->ProjectWorldLocationToScreen(Center, ScreenPosition) &&
+			ScreenPosition.X >= 0.0f &&
+			ScreenPosition.X <= Width &&
+			ScreenPosition.Y >= 0.0f &&
+			ScreenPosition.Y <= Height;
 
-    if (bBlocked)
-    {
-        ShadowVisibleSinceSeconds = -1.0;
-        return;
-    }
+		if (!bOnScreen)
+		{
+			continue;
+		}
 
-    const double Now = World->GetTimeSeconds();
+		FCollisionQueryParams Params;
+		Params.AddIgnoredActor(Figure);
 
-    if (ShadowVisibleSinceSeconds < 0.0)
-    {
-        ShadowVisibleSinceSeconds = Now;
-    }
+		if (APawn* Pawn = PC->GetPawn())
+		{
+			Params.AddIgnoredActor(Pawn);
+		}
 
-    // CCTV 화면 안에서 가려지지 않은 상태를 0.5초 유지하면 목격.
-    if (Now - ShadowVisibleSinceSeconds >= 0.5)
-    {
-        ReportPresentationWitnessed(Id);
-    }
+		FHitResult Hit;
+
+		const bool bBlocked = World->LineTraceSingleByChannel(
+			Hit,
+			PC->PlayerCameraManager->GetCameraLocation(),
+			Center,
+			ECC_Visibility,
+			Params
+		);
+
+		if (bBlocked)
+		{
+			continue;
+		}
+
+		// 둘 중 하나라도 보이면 즉시 목격 처리
+		ReportPresentationWitnessed(Id);
+		return;
+	}
 }
