@@ -157,7 +157,8 @@ private:
 	TWeakObjectPtr<ACCTVMonitor> ShadowCCTVMonitor;
 
 	TArray<TWeakObjectPtr<AShadowFigureActor>> ShadowCandidates;
-	TWeakObjectPtr<AShadowFigureActor> ActiveShadowFigure;
+	// 이번 이상현상에서 활성화할 형체들
+	TArray<TWeakObjectPtr<AShadowFigureActor>> ActiveShadowFigures;
 
 	FTimerHandle CCTVViewingTimer;
 	
@@ -187,8 +188,5 @@ private:
 	void CheckShadowWitness();
 
 	TSet<EDayOneAnomaly> WitnessedPresentations;
-
-	// CCTV에서 형체가 연속해서 보이기 시작한 월드 시간
-	double ShadowVisibleSinceSeconds = -1.0;
 	
 };
