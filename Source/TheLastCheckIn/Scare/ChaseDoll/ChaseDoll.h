@@ -41,7 +41,9 @@ public:
 	void OnSeenChanged(bool bNowSeen);
 	UFUNCTION(BlueprintImplementableEvent, Category = "ChaseDoll")
 	void OnCaughtPlayer();
-	
+	UFUNCTION(BlueprintImplementableEvent, Category = "ChaseDoll")
+	void OnKnockedBack();
+
 	UFUNCTION(BlueprintPure, Category = "ChaseDoll")
 	EChaseDollState GetState() const
 	{
@@ -77,7 +79,24 @@ protected:
 	
 	UPROPERTY(EditAnywhere, Category = "ChaseDoll|Sound", meta = (Units = "cm"))
 	float StrideLength = 40.f;
+
+	UPROPERTY(EditAnywhere, Category = "ChaseDoll|Knockback", meta = (Units = "cm/s"))
+	float MinKnockbackSpeed = 300.f;
+
+	UPROPERTY(EditAnywhere, Category = "ChaseDoll|Knockback")
+	float KnockbackScale = 0.1f;
+
+	UPROPERTY(EditAnywhere, Category = "ChaseDoll|Knockback", meta = (Units = "cm/s"))
+	float MaxKnockbackSpeed = 1000.f;
+
+	UPROPERTY(EditAnywhere, Category = "ChaseDoll|Knockback", meta = (Units = "cm/s"))
+	float KnockbackUpSpeed = 150.f;
 private:
+	UFUNCTION()
+	void HandleCapsuleHit(UPrimitiveComponent* HitComp, AActor* OtherActor,
+		UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit);
+
+
 	void TickStalking();
 	void TickChasing();
 	void MoveToPlayer(float AcceptanceRadius);

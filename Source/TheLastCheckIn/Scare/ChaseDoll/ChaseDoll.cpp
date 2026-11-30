@@ -1,6 +1,7 @@
 ﻿#include "Scare/ChaseDoll/ChaseDoll.h"
 
 #include "AIController.h"
+#include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -15,6 +16,8 @@ AChaseDoll::AChaseDoll()
 
 	bUseControllerRotationYaw = false;
 	GetCharacterMovement()->bOrientRotationToMovement = true;
+
+	GetCapsuleComponent()->SetNotifyRigidBodyCollision(true);
 }
 
 void AChaseDoll::BeginPlay()
@@ -33,6 +36,8 @@ void AChaseDoll::BeginPlay()
 	}
 	
 	LastStepLocation = GetActorLocation();
+
+	GetCapsuleComponent()->OnComponentHit.AddDynamic(this, &AChaseDoll::HandleCapsuleHit);
 }
 
 void AChaseDoll::StartChase()
@@ -178,4 +183,25 @@ void AChaseDoll::StartStalking()
 {
 	if (State != EChaseDollState::Idle) return;
 	State = EChaseDollState::Stalking;
+}
+
+void AChaseDoll::HandleCapsuleHit(UPrimitiveComponent* HitComp, AActor* OtherActor,
+	UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit)
+{
+	if (State != EChaseDollState::Chasing) return;
+	if (!OtherComp || !OtherComp->IsSimulatingPhysics()) return;
+
+	const FVector OtherVel = OtherComp->GetPhysicsLinearVelocity();
+	const float Speed = OtherVel.Size();
+	if (Speed < MinKnockbackSpeed) return;
+
+	const float Strength = FMath::Min(Speed * OtherComp->GetMass() * KnockbackScale, MaxKnockbackSpeed);
+	const FVector Launch = OtherVel.GetSafeNormal2D() * Strength + FVector(0, 0, KnockbackUpSpeed);
+
+	if (AAIController* AI = Cast<AAIController>(GetController()))
+	{
+		AI->StopMovement();
+	}
+	LaunchCharacter(Launch, true, true);
+	OnKnockedBack();
 }
