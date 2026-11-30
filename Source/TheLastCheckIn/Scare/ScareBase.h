@@ -28,7 +28,7 @@ public:
 	/*
 	시선대기 
 	*/
-	void Trigger();
+	virtual void Trigger();
 	UFUNCTION(BlueprintImplementableEvent, Category = "Scare")
 	void OnArmed();
 	UFUNCTION(BlueprintImplementableEvent, Category = "Scare")

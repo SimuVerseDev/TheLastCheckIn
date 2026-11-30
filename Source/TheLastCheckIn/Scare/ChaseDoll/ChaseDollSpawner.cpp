@@ -1,0 +1,99 @@
+﻿#include "Scare/ChaseDoll/ChaseDollSpawner.h"
+
+#include "Scare/ChaseDoll/ChaseDoll.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/CapsuleComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "NavigationSystem.h"
+#include "TimerManager.h"
+
+void AChaseDollSpawner::BeginPlay()
+{
+	Super::BeginPlay();
+	if (TestTriggerDelay > 0.f)
+	{
+		GetWorldTimerManager().SetTimer(TestTimer, this, &AChaseDollSpawner::Trigger, TestTriggerDelay, false);
+	}
+}
+
+void AChaseDollSpawner::Trigger()
+{
+	if (!DollClass || IsValid(SpawnedDoll)) return;
+	
+	/*
+	암전
+	*/
+	if (APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0))
+	{
+		Cam->StartCameraFade(0.f, 1.f, 0.05f, FLinearColor::Black, false, true);
+	}
+	if (GiggleSound)
+	{
+		UGameplayStatics::PlaySound2D(this, GiggleSound);
+	}
+	GetWorldTimerManager().SetTimer(BlackoutTimer, this, &AChaseDollSpawner::SpawnBehindPlayer, BlackoutDuration, false);
+}
+
+void AChaseDollSpawner::SpawnBehindPlayer()
+{
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	FVector SpawnLoc;
+	if (Player && FindSpawnPoint(SpawnLoc))
+	{
+		const FRotator FacePlayer = (Player->GetActorLocation() - SpawnLoc).GetSafeNormal2D().Rotation();
+
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+
+		SpawnedDoll = GetWorld()->SpawnActor<AChaseDoll>(DollClass, SpawnLoc, FacePlayer, Params);
+		if (SpawnedDoll)
+		{
+			SpawnedDoll->StartStalking();
+		}
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[ChaseDoll] 플레이어 뒤에 스폰할 자리를 못 찾음"));
+	}
+	
+	if (APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0))
+	{
+		Cam->StartCameraFade(1.f, 0.f, 0.3f, FLinearColor::Black, false, false);
+	}
+}
+
+bool AChaseDollSpawner::FindSpawnPoint(FVector& OutLocation) const
+{
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	if (!Player || !Nav) return false;
+
+	const float HalfHeight = DollClass->GetDefaultObject<AChaseDoll>()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FVector PlayerLoc = Player->GetActorLocation();
+	const FVector Back = -Player->GetActorForwardVector().GetSafeNormal2D();
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(ChaseDollSpawn), false, Player);
+
+	for (const float Dist : SpawnDistances)
+	{
+		FNavLocation NavLoc;
+		if (!Nav->ProjectPointToNavigation(PlayerLoc + Back * Dist, NavLoc)) continue;
+
+		const FVector Candidate = NavLoc.Location + FVector(0, 0, HalfHeight);
+		
+		if (GetWorld()->LineTraceTestByChannel(PlayerLoc, Candidate, ECC_Visibility, Params)) continue;
+
+		OutLocation = Candidate;
+		return true;
+	}
+	return false;
+}
+
+void AChaseDollSpawner::DespawnDoll()
+{
+	if (IsValid(SpawnedDoll))
+	{
+		SpawnedDoll->Destroy();
+	}
+	SpawnedDoll = nullptr;
+}

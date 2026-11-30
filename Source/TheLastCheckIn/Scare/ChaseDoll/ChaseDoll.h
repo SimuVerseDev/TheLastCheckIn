@@ -4,10 +4,13 @@
 #include "GameFramework/Character.h"
 #include "ChaseDoll.generated.h"
 
+class USoundBase;
+
 UENUM(BlueprintType)
 enum class EChaseDollState : uint8
 {
 	Idle,
+	Stalking,
 	Chasing,
 	Caught
 };
@@ -29,7 +32,11 @@ public:
 	{
 		return bSeen;
 	}
+	UFUNCTION(BlueprintCallable, Category = "ChaseDoll")
+	void StartStalking();
 	
+	UFUNCTION(BlueprintImplementableEvent, Category = "ChaseDoll")
+	void OnChaseStarted();
 	UFUNCTION(BlueprintImplementableEvent, Category = "ChaseDoll")
 	void OnSeenChanged(bool bNowSeen);
 	UFUNCTION(BlueprintImplementableEvent, Category = "ChaseDoll")
@@ -55,12 +62,27 @@ protected:
 	{
 		FVector(0, 0, 60), FVector::ZeroVector, FVector(0, 0, -60)
 	};
+	
+	UPROPERTY(EditAnywhere, Category = "ChaseDoll", meta = (Units = "cm"))
+	float StalkDistance = 250.f;
 
+	UPROPERTY(EditAnywhere, Category = "ChaseDoll|Sound")
+	TObjectPtr<USoundBase> FootstepSound;
+	
+	UPROPERTY(EditAnywhere, Category = "ChaseDoll|Sound", meta = (Units = "cm"))
+	float StrideLength = 40.f;
 private:
-	bool CheckSeen() const;
+	void TickStalking();
+	void TickChasing();
+	void MoveToPlayer(float AcceptanceRadius);
+	void UpdateFootsteps();
 	void SetSeen(bool bNewSeen);
 	void Catch();
 
+	FVector LastStepLocation = FVector::ZeroVector;
+	float StepAccum = 0.f;
+	bool CheckSeen() const;
+	
 	EChaseDollState State = EChaseDollState::Idle;
 	bool bSeen = false;
 };

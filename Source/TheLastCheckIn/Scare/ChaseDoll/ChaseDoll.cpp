@@ -31,6 +31,8 @@ void AChaseDoll::BeginPlay()
 	{
 		StartChase();
 	}
+	
+	LastStepLocation = GetActorLocation();
 }
 
 void AChaseDoll::StartChase()
@@ -39,35 +41,80 @@ void AChaseDoll::StartChase()
 	State = EChaseDollState::Chasing;
 }
 
-void AChaseDoll::Tick(float DeltaSeconds)
+void AChaseDoll::Tick(float DeltaTime)
 {
-	Super::Tick(DeltaSeconds);
-	if (State != EChaseDollState::Chasing)
+	Super::Tick(DeltaTime);
+	UpdateFootsteps();
+
+	switch (State)
 	{
+	case EChaseDollState::Stalking: 
+		TickStalking(); 
+		break;
+	case EChaseDollState::Chasing:  
+		TickChasing();  
+		break;
+	default: 
+		break;
+	}
+}
+
+void AChaseDoll::TickStalking()
+{
+	if (CheckSeen())
+	{
+		State = EChaseDollState::Chasing;
+		SetSeen(true);
+		OnChaseStarted();
 		return;
 	}
-	
+	MoveToPlayer(StalkDistance);
+}
+
+void AChaseDoll::TickChasing()
+{
 	SetSeen(CheckSeen());
-	if (bSeen)
-	{
-		return;
-	}
-	
-	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
-	AAIController* AI = Cast<AAIController>(GetController());
-	if (!Player || !AI)
-	{
-		return;
-	}
+	if (bSeen) return;
+
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!Player) return;
+
 	if (FVector::Dist(GetActorLocation(), Player->GetActorLocation()) <= CatchDistance)
 	{
 		Catch();
 		return;
 	}
+	MoveToPlayer(CatchDistance * 0.5f);
+}
+
+void AChaseDoll::MoveToPlayer(float AcceptanceRadius)
+{
+	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	AAIController* AI = Cast<AAIController>(GetController());
+	if (!Player || !AI) return;
+
 	if (AI->GetMoveStatus() != EPathFollowingStatus::Moving)
 	{
-		AI->MoveToActor(Player, CatchDistance * 0.5f);
+		AI->MoveToActor(Player, AcceptanceRadius);
 	}
+}
+
+void AChaseDoll::UpdateFootsteps()
+{
+	const FVector Loc = GetActorLocation();
+	if (GetCharacterMovement()->IsMovingOnGround())
+	{
+		StepAccum += FVector::Dist2D(Loc, LastStepLocation);
+		if (StepAccum >= StrideLength)
+		{
+			StepAccum = 0.f;
+			if (FootstepSound)
+			{
+				UGameplayStatics::PlaySoundAtLocation(this, FootstepSound, Loc);
+			}
+		}
+	}
+	LastStepLocation = Loc;
 }
 
 bool AChaseDoll::CheckSeen() const
@@ -125,4 +172,10 @@ void AChaseDoll::Catch()
 		AI->StopMovement();
 	}
 	OnCaughtPlayer();
+}
+
+void AChaseDoll::StartStalking()
+{
+	if (State != EChaseDollState::Idle) return;
+	State = EChaseDollState::Stalking;
 }
