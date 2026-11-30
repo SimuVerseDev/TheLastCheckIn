@@ -19,7 +19,7 @@ class AGuestAIController;
 class UAnimInstance;
 class UAnimMontage;
 class UGuestDiningComponent;
-
+class UDinnerOrderInteractionComponent;
 
 UENUM(BlueprintType)
 enum class EGuestActionMovement : uint8
@@ -209,6 +209,9 @@ protected:
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Guests|Dining")
 	TObjectPtr<UGuestDiningComponent> DiningComponent;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Guests|Dining")
+	TObjectPtr<UDinnerOrderInteractionComponent> DinnerOrderInteraction;
 	
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 

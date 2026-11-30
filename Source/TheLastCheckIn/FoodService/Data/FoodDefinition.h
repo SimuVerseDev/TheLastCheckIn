@@ -42,4 +42,8 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Food|Cooking",
         meta = (ClampMin = "0.1", Units = "min"))
     float CookingGameMinutes = 5.0f;
+
+    // 조리할 때 음식을 놓는 방향. 세워진 식빵은 Roll을 90도로 설정해 눕힌다.
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Food|Cooking")
+    FRotator CookingRotation = FRotator::ZeroRotator;
 };

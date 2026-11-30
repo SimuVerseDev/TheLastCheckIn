@@ -21,6 +21,7 @@
 #include "FoodService/Buffet/BuffetStation.h"
 #include "FoodService/GuestDiningComponent.h"
 #include "FoodService/Data/FoodDefinition.h"
+#include "FoodService/DinnerOrderInteractionComponent.h"
 
 AGuestCharacter::AGuestCharacter()
 {
@@ -32,6 +33,8 @@ AGuestCharacter::AGuestCharacter()
 	AnomalyComponent = CreateDefaultSubobject<UGuestAnomalyComponent>(TEXT("AnomalyComponent"));
 
 	DiningComponent = CreateDefaultSubobject<UGuestDiningComponent>(TEXT("DiningComponent"));
+	
+	DinnerOrderInteraction =CreateDefaultSubobject<UDinnerOrderInteractionComponent>(TEXT("DinnerOrderInteraction"));
 }
 
 
@@ -254,6 +257,12 @@ bool AGuestCharacter::DeactivateToPool()
 		return false;
 	}
 
+	// 손님을 숨기기 전에 카메라와 플레이어 입력부터 복구한다.
+	if (IsValid(DinnerOrderInteraction.Get()))
+	{
+		DinnerOrderInteraction->Cancel();
+	}
+
 	if (IsValid(DiningComponent))
 	{
 		DiningComponent->ResetForPool();
@@ -315,12 +324,21 @@ bool AGuestCharacter::CanInteract_Implementation(AActor* Interactor) const
 		return false;
 	}
 
-	if (IsValid(DiningComponent)
-		&& DiningComponent->CanTakeDinnerOrder())
+	// 주문 연출 중에는 같은 손님과 다시 상호작용하지 않는다.
+	if (IsValid(DinnerOrderInteraction.Get())
+		&& DinnerOrderInteraction->IsPlaying())
 	{
-		return true;
+		return false;
 	}
 
+	if (IsValid(DiningComponent.Get())
+		&& DiningComponent->CanTakeDinnerOrder())
+	{
+		return IsValid(DinnerOrderInteraction.Get())
+			&& DinnerOrderInteraction->CanStart(Interactor);
+	}
+
+	// 퇴실 요청 기능
 	return GuestState == EGuestState::WaitingForCheckoutRequest
 		&& IsValid(Party.Get())
 		&& Party->CanRequestCheckout();
@@ -328,23 +346,11 @@ bool AGuestCharacter::CanInteract_Implementation(AActor* Interactor) const
 
 FText AGuestCharacter::GetInteractPrompt_Implementation(AActor* Interactor) const
 {
-	if (IsValid(DiningComponent) && DiningComponent->CanTakeDinnerOrder())
+	// 주문 메뉴는 대사에서 보여주고, 상호작용 안내는 통일한다.
+	if (IsValid(DiningComponent.Get()) 
+		&& DiningComponent->CanTakeDinnerOrder())
 	{
-		FFoodOrderRecord Order;
-
-		if (DiningComponent->GetDinnerOrder(Order)
-			&& !Order.Items.IsEmpty()
-			&& IsValid(Order.Items[0].Food.Get()))
-		{
-			return FText::Format(
-				NSLOCTEXT(
-					"GuestInteraction",
-					"TakeDinnerOrderWithFood",
-					"{0} 주문받기"),
-				Order.Items[0].Food->DisplayName);
-		}
-
-		return NSLOCTEXT("GuestInteraction", "TakeDinnerOrder", "주문받기");
+		return NSLOCTEXT("GuestInteraction","TakeDinnerOrder", "주문받기");
 	}
 
 	if (GuestState == EGuestState::WaitingForCheckoutRequest)
@@ -362,13 +368,18 @@ void AGuestCharacter::Interact_Implementation(AActor* Interactor)
 		return;
 	}
 
-	if (IsValid(DiningComponent)
+	if (IsValid(DiningComponent.Get())
 		&& DiningComponent->CanTakeDinnerOrder())
 	{
-		DiningComponent->TakeDinnerOrder();
+		// 주문 접수는 카메라 연출이 끝난 뒤에 처리
+		if (IsValid(DinnerOrderInteraction.Get()))
+		{
+			DinnerOrderInteraction->Start(Interactor);
+		}
+
 		return;
 	}
-
+	
 	if (GuestState == EGuestState::WaitingForCheckoutRequest
 		&& IsValid(Party.Get()))
 	{
