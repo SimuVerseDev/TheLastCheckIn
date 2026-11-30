@@ -5,6 +5,7 @@
 #include "ChaseDoll.generated.h"
 
 class USoundBase;
+class ULevelSequence;
 
 UENUM(BlueprintType)
 enum class EChaseDollState : uint8
@@ -91,7 +92,14 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category = "ChaseDoll|Knockback", meta = (Units = "cm/s"))
 	float KnockbackUpSpeed = 150.f;
+
+	UPROPERTY(EditAnywhere, Category = "ChaseDoll|Catch")
+	TObjectPtr<ULevelSequence> CatchSequence;
 private:
+	UFUNCTION()
+	void HandleCatchSequenceFinished();
+	void PlayCatchSequence();
+
 	UFUNCTION()
 	void HandleCapsuleHit(UPrimitiveComponent* HitComp, AActor* OtherActor,
 		UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit);

@@ -1,6 +1,11 @@
 ﻿#include "Scare/ChaseDoll/ChaseDoll.h"
 
 #include "AIController.h"
+#include "Camera/PlayerCameraManager.h"
+#include "DefaultLevelSequenceInstanceData.h"
+#include "LevelSequence.h"
+#include "LevelSequenceActor.h"
+#include "LevelSequencePlayer.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -176,6 +181,54 @@ void AChaseDoll::Catch()
 	{
 		AI->StopMovement();
 	}
+	PlayCatchSequence();
+}
+
+void AChaseDoll::PlayCatchSequence()
+{
+	SetActorHiddenInGame(true);
+	SetActorEnableCollision(false);
+
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (!CatchSequence || !PC || !PC->PlayerCameraManager)
+	{
+		OnCaughtPlayer();
+		return;
+	}
+
+	PC->SetIgnoreMoveInput(true);
+	PC->SetIgnoreLookInput(true);
+
+	FMovieSceneSequencePlaybackSettings Settings;
+	Settings.bDisableMovementInput = true;
+	Settings.bDisableLookAtInput = true;
+	Settings.bHidePlayer = true;
+	Settings.bHideHud = true;
+	Settings.bPauseAtEnd = true;
+
+	ALevelSequenceActor* SequenceActor = nullptr;
+	ULevelSequencePlayer* SequencePlayer = ULevelSequencePlayer::CreateLevelSequencePlayer(GetWorld(), CatchSequence, Settings, SequenceActor);
+	if (!SequencePlayer || !SequenceActor)
+	{
+		OnCaughtPlayer();
+		return;
+	}
+
+	const FVector CamLoc = PC->PlayerCameraManager->GetCameraLocation();
+	const FRotator CamYaw(0.f, PC->PlayerCameraManager->GetCameraRotation().Yaw, 0.f);
+
+	SequenceActor->bOverrideInstanceData = true;
+	if (UDefaultLevelSequenceInstanceData* Data = Cast<UDefaultLevelSequenceInstanceData>(SequenceActor->DefaultInstanceData))
+	{
+		Data->TransformOrigin = FTransform(CamYaw, CamLoc);
+	}
+
+	SequencePlayer->OnFinished.AddDynamic(this, &AChaseDoll::HandleCatchSequenceFinished);
+	SequencePlayer->Play();
+}
+
+void AChaseDoll::HandleCatchSequenceFinished()
+{
 	OnCaughtPlayer();
 }
 
