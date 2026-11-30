@@ -3,8 +3,10 @@
 #include "Components/BoxComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "TimerManager.h"
 #include "FoodService/Data/FoodDefinition.h"
 #include "FoodService/Items/FoodItemActor.h"
 #include "FoodService/Placement/FoodPlacement.h"
@@ -49,6 +51,88 @@ ACuttingBoardStation::ACuttingBoardStation()
 	CutSlot->SetRelativeLocation(FVector(0.0, 0.0, 2.0));
 	CutSlot->Rule = EFoodSlotRule::Any;
 	CutSlot->bAllowPickup = true;
+
+	// 범위만 표시한다. 검사는 TryAutoSnap에서 직접 겹침 질의로 한다.
+	SnapArea = CreateDefaultSubobject<UBoxComponent>(TEXT("SnapArea"));
+	SnapArea->SetupAttachment(SceneRoot);
+	SnapArea->SetRelativeLocation(FVector(0.0, 0.0, 10.0));
+	SnapArea->SetBoxExtent(FVector(40.0, 28.0, 15.0));
+	SnapArea->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SnapArea->SetGenerateOverlapEvents(false);
+	SnapArea->SetCanEverAffectNavigation(false);
+	SnapArea->ShapeColor = FColor::Green;
+}
+
+void ACuttingBoardStation::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (bAutoSnap && GetWorld())
+	{
+		GetWorldTimerManager().SetTimer(
+			AutoSnapTimer, this, &ACuttingBoardStation::TryAutoSnap,
+			FMath::Max(0.05f, AutoSnapInterval), true);
+	}
+}
+
+void ACuttingBoardStation::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (GetWorld())
+	{
+		GetWorldTimerManager().ClearTimer(AutoSnapTimer);
+	}
+
+	Super::EndPlay(EndPlayReason);
+}
+
+void ACuttingBoardStation::TryAutoSnap()
+{
+	if (!bAutoSnap || bCutting || GetFood() || !IsValid(CutSlot.Get()) || !IsValid(SnapArea.Get()))
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	// 바닥에 떨어진 음식은 PhysicsActor 프로필(PhysicsBody 오브젝트 타입)로 물리 시뮬레이션 중이다.
+	FCollisionObjectQueryParams ObjectParams;
+	ObjectParams.AddObjectTypesToQuery(ECC_PhysicsBody);
+
+	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(CuttingBoardAutoSnap), false, this);
+
+	TArray<FOverlapResult> Overlaps;
+	World->OverlapMultiByObjectType(
+		Overlaps,
+		SnapArea->GetComponentLocation(),
+		SnapArea->GetComponentQuat(),
+		ObjectParams,
+		FCollisionShape::MakeBox(SnapArea->GetScaledBoxExtent()),
+		QueryParams);
+
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		AFoodItemActor* Food = Cast<AFoodItemActor>(Overlap.GetActor());
+		if (!IsValid(Food)
+			|| !Food->IsActiveFood()
+			|| Food->IsCarried()
+			|| Food->GetCurrentSlot()
+			|| Overlap.GetComponent() != Food->GetMesh()
+			|| Food->GetMesh()->GetPhysicsLinearVelocity().Size() > AutoSnapMaxSpeed
+			|| !FindRule(Food->GetFoodDefinition())
+			|| !CutSlot->CanAccept(Food))
+		{
+			continue;
+		}
+
+		if (CutSlot->TryPlaceFood(Food))
+		{
+			return;
+		}
+	}
 }
 
 AFoodItemActor* ACuttingBoardStation::GetFood() const

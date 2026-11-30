@@ -83,6 +83,10 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Food|Salad")
 	TArray<FName> HiddenOnStartComponentNames;
 
+	// 모든 재료가 들어가면 재료 메시를 숨기고 이 컴포넌트를 보여준다. 비워 두면 재료 메시를 그대로 둔다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Food|Salad")
+	FName CompletedComponentName;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Food|Salad")
 	FText AddPrompt = NSLOCTEXT("Food", "AddToSaladBowl", "그릇에 넣기");
 

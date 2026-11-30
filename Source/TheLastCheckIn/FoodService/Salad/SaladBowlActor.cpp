@@ -13,7 +13,9 @@ ASaladBowlActor::ASaladBowlActor()
 	PrimaryActorTick.bCanEverTick = false;
 
 	// 그릇 메시와 재료 메시는 BP에서 구성한다.
-	HiddenOnStartComponentNames.Add(TEXT("salad"));
+	// BP에서 메시를 끌어 넣어 만든 컴포넌트는 "<메시 이름>_StaticMeshComponent" 이름을 갖는다.
+	HiddenOnStartComponentNames.Add(TEXT("salad_StaticMeshComponent"));
+	CompletedComponentName = TEXT("salad_StaticMeshComponent");
 }
 
 void ASaladBowlActor::BeginPlay()
@@ -35,6 +37,8 @@ void ASaladBowlActor::ResetBowl()
 	{
 		SetComponentShown(ComponentName, false);
 	}
+
+	SetComponentShown(CompletedComponentName, false);
 }
 
 bool ASaladBowlActor::HasAllIngredients() const
@@ -148,6 +152,16 @@ void ASaladBowlActor::Interact_Implementation(AActor* Interactor)
 
 	if (HasAllIngredients())
 	{
+		// 재료가 모두 모이면 완성 샐러드 메시로 바꾼다.
+		if (!CompletedComponentName.IsNone())
+		{
+			for (const FSaladBowlIngredient& Each : Ingredients)
+			{
+				SetComponentShown(Each.DisplayComponentName, false);
+			}
+			SetComponentShown(CompletedComponentName, true);
+		}
+
 		OnBowlFilled.Broadcast();
 	}
 }

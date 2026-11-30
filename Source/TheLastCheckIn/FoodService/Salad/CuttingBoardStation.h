@@ -63,6 +63,9 @@ public:
 	virtual bool Use_Implementation(AActor* Interactor) override;
 
 protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<USceneComponent> SceneRoot;
 
@@ -75,6 +78,21 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Food|Cutting")
 	TObjectPtr<UFoodSnapSlotComponent> CutSlot;
+
+	// 이 범위 안에 멈춰 있는 손질 가능한 원재료는 도마 위로 자동으로 올라간다. (범위 표시용, 충돌 없음)
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Food|Cutting")
+	TObjectPtr<UBoxComponent> SnapArea;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Food|Cutting|AutoSnap")
+	bool bAutoSnap = true;
+
+	// 자동 스냅 검사 주기
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Food|Cutting|AutoSnap", meta = (ClampMin = "0.05", Units = "s"))
+	float AutoSnapInterval = 0.2f;
+
+	// 이 속도보다 느리게 움직이는 음식만 스냅한다. 던져서 날아가는 중에는 붙지 않는다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Food|Cutting|AutoSnap", meta = (ClampMin = "0.0", Units = "cm/s"))
+	float AutoSnapMaxSpeed = 10.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Food|Cutting")
 	TArray<FFoodCutRule> CutRules;
@@ -98,6 +116,11 @@ private:
 	bool CanCut(AActor* Interactor) const;
 
 	void CutCurrentFood();
+
+	// SnapArea 안의 손질 가능한 원재료를 찾아 빈 도마에 올린다.
+	void TryAutoSnap();
+
+	FTimerHandle AutoSnapTimer;
 
 	bool bCutting = false;
 };
