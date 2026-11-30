@@ -24,6 +24,12 @@ struct THELASTCHECKIN_API FMemoDefinition : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Memo",
 		meta=(MultiLine="true"))
 	FText Body;
+	
+	// 수첩의 페이지별 본문입니다.
+	// 비어 있으면 기존 Body를 한 페이지로 표시합니다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Memo",
+		meta=(MultiLine="true"))
+	TArray<FText> Pages;
 
 	// 이 날짜 이상이어야 해금됩니다.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Memo",
