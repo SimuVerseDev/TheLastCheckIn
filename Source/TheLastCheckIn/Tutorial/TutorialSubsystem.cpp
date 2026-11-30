@@ -144,7 +144,14 @@ bool UTutorialSubsystem::CompleteStep(ETutorialStep CompletedStep)
 	if (CompletedStep == ETutorialStep::CleanRoom && CleanedRooms.Num() != 4) return false;
 	if (CompletedStep == ETutorialStep::UnlockRoom205 && !bRoom205Purchased) return false;
 	if (CompletedStep == ETutorialStep::CheckInGuest && CheckedInStays.Num() < 5) return false;
-	if (CompletedStep == ETutorialStep::ViewCCTV && CCTVViewingSeconds < GameTime::SecondsPerHour) return false;
+	if (CompletedStep == ETutorialStep::ViewCCTV)
+	{
+		if (!bHasViewedCCTV || !Clock
+			|| Clock->GetTotalGameSeconds() < GameTime::HoursToSeconds(23))
+		{
+			return false;
+		}
+	}
 
 	ETutorialStep NextStep;
 	switch (CurrentStep)
@@ -173,7 +180,9 @@ void UTutorialSubsystem::SetStep(ETutorialStep NewStep)
 	ResetCCTVProgress();
 	if (NewStep == ETutorialStep::ViewCCTV)
 	{
-		// Viewing before this objective appears never grants retroactive progress.
+		bHasViewedCCTV = false;
+
+		// 목표가 시작될 때 이미 CCTV를 보고 있다면 시청으로 인정합니다.
 		for (TActorIterator<ACCTVMonitor> It(GetWorld()); It; ++It)
 		{
 			if (It->IsViewingCCTV()) { BeginCCTVViewing(*It); break; }
@@ -193,7 +202,12 @@ void UTutorialSubsystem::ResetCCTVProgress()
 void UTutorialSubsystem::BeginCCTVViewing(ACCTVMonitor* Monitor)
 {
 	if (!IsValid(Monitor) || !Monitor->IsViewingCCTV()) return;
-	// Switching cameras on the same monitor does not interrupt a viewing session.
+	
+	if (IsTutorialActive() && CurrentStep == ETutorialStep::ViewCCTV)
+	{
+		bHasViewedCCTV = true;
+	}
+	
 	if (ViewingMonitor.Get() == Monitor) return;
 	ViewingMonitor = Monitor;
 	ResetCCTVProgress();
@@ -208,22 +222,23 @@ void UTutorialSubsystem::EndCCTVViewing(ACCTVMonitor* Monitor)
 	OnProgressChanged.Broadcast();
 }
 
-void UTutorialSubsystem::HandleTimeAdvanced(double PreviousSeconds, double CurrentSeconds)
+void UTutorialSubsystem::HandleTimeAdvanced(
+	double PreviousSeconds, double CurrentSeconds)
 {
-	if (!IsTutorialActive() || CurrentStep != ETutorialStep::ViewCCTV) return;
-	const ACCTVMonitor* Monitor = ViewingMonitor.Get();
-	if (!Monitor || !Monitor->IsViewingCCTV() || CurrentSeconds < PreviousSeconds)
+	if (!IsTutorialActive()
+		|| CurrentStep != ETutorialStep::ViewCCTV)
 	{
-		ViewingMonitor.Reset();
-		ResetCCTVProgress();
-		OnProgressChanged.Broadcast();
 		return;
 	}
-	const int32 OldMinutes = FMath::FloorToInt(CCTVViewingSeconds / GameTime::SecondsPerMinute);
-	CCTVViewingSeconds = FMath::Min(GameTime::SecondsPerHour, CCTVViewingSeconds
-		+ FMath::Max(0.0, CurrentSeconds - FMath::Max(PreviousSeconds, CCTVStartSeconds)));
-	if (CCTVViewingSeconds >= GameTime::SecondsPerHour) CompleteStep(ETutorialStep::ViewCCTV);
-	else if (FMath::FloorToInt(CCTVViewingSeconds / GameTime::SecondsPerMinute) != OldMinutes) OnProgressChanged.Broadcast();
+
+	if (CurrentSeconds < PreviousSeconds) return;
+
+	// 지금 CCTV를 보고 있지 않아도, 이전에 본 기록이 있으면 됩니다.
+	if (bHasViewedCCTV
+		&& CurrentSeconds >= GameTime::HoursToSeconds(23))
+	{
+		CompleteStep(ETutorialStep::ViewCCTV);
+	}
 }
 
 void UTutorialSubsystem::UnbindGameplayEvents()
@@ -291,15 +306,15 @@ FText UTutorialSubsystem::GetObjectiveText() const
 	switch (CurrentStep)
 	{
 	case ETutorialStep::CleanRoom:
-		return FText::Format(NSLOCTEXT("Tutorial", "CleanRooms", "2층 청소하기 ({0}/4)"), FText::AsNumber(CleanedRooms.Num()));
+		return FText::Format(NSLOCTEXT("Tutorial", "CleanRooms", "2층방을 청소하세요. ({0}/4)"), FText::AsNumber(CleanedRooms.Num()));
 	case ETutorialStep::UnlockRoom205:
-		return NSLOCTEXT("Tutorial", "Purchase205Desktop", "205호 해금하기\n컴퓨터 → 관리 → 해금목록 → 구매");
+		return NSLOCTEXT("Tutorial", "Purchase205Desktop", "205호 해금하세요.\n컴퓨터 → 관리 → 해금목록 → 구매");
 	case ETutorialStep::CheckInGuest:
-		return FText::Format(NSLOCTEXT("Tutorial", "CheckInTeams", "5팀의 손님 체크인 ({0}/5)"), FText::AsNumber(CheckedInStays.Num()));
+		return FText::Format(NSLOCTEXT("Tutorial", "CheckInTeams", "손님 5팀을 체크인하세요. ({0}/5)"), FText::AsNumber(CheckedInStays.Num()));
 		
 	case ETutorialStep::ReadBoardMemo: return NSLOCTEXT("Tutorial", "Memo", "보드 메모 확인하기");
 	case ETutorialStep::ViewCCTV:
-		return FText::Format(NSLOCTEXT("Tutorial", "CCTVContinuousHour", "CCTV 연속 1시간 시청하기 ({0}/60분)"),
+		return FText::Format(NSLOCTEXT("Tutorial", "CCTVContinuousHour", "CCTV를 확인하세요. ({0}/60분)"),
 			FText::AsNumber(FMath::FloorToInt(CCTVViewingSeconds / GameTime::SecondsPerMinute)));
 	case ETutorialStep::Completed:
 		return NSLOCTEXT("Tutorial", "CompletionSleepHint", "자정 이후 침대에서 잠을 자면\n다음 날로 넘어갑니다.");

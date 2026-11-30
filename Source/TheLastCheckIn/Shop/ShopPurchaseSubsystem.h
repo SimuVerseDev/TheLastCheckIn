@@ -5,6 +5,9 @@
 #include "Shop/ShopProduct.h"
 #include "ShopPurchaseSubsystem.generated.h"
 
+class ABellActor;
+class UBellBoardPlacementComponent;
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FShopPurchaseConfirmed, FName, ProductId, AActor*, Product);
 
 /** Single-player purchase reservation. Money is debited once and refunded once on cancellation. */
@@ -24,6 +27,10 @@ public:
 	UFUNCTION(BlueprintPure, Category="Shop") int32 GetReservedPrice() const { return bPending ? PendingProduct.Price : 0; }
 	const FShopProductRow& GetPendingProduct() const { return PendingProduct; }
 	UPROPERTY(BlueprintAssignable, Category="Shop") FShopPurchaseConfirmed OnPurchaseConfirmed;
+	bool ConfirmBellPurchase(
+	UBellBoardPlacementComponent* Board,
+	ABellActor* Bell,
+	FText& Error);
 private:
 	UPROPERTY() TObjectPtr<class UHotelEconomySubsystem> Economy;
 	UPROPERTY() FShopProductRow PendingProduct;
