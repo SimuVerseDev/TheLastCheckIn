@@ -22,6 +22,10 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	
+	UPROPERTY(EditAnywhere, Category = "ChaseDoll", meta = (ClampMin = "1", ClampMax = "5"))
+	int32 DespawnHour = 3;
 
 	UPROPERTY(EditAnywhere, Category = "ChaseDoll")
 	TSubclassOf<AChaseDoll> DollClass;
@@ -39,6 +43,11 @@ protected:
 	float TestTriggerDelay = 0.f;
 
 private:
+	UFUNCTION()
+	void HandleTimeAdvanced(double PreviousSeconds, double CurrentSeconds);
+
+	void FinishDespawn();
+	void SetBlackout(bool bOn, float FadeTime);
 	void SpawnBehindPlayer();
 	bool FindSpawnPoint(FVector& OutLocation) const;
 

@@ -6,6 +6,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "NavigationSystem.h"
 #include "TimerManager.h"
+#include "Core/Time/GameClockSubsystem.h"
+#include "Core/GameFlow/HotelPhaseSettings.h"
 
 void AChaseDollSpawner::BeginPlay()
 {
@@ -13,6 +15,10 @@ void AChaseDollSpawner::BeginPlay()
 	if (TestTriggerDelay > 0.f)
 	{
 		GetWorldTimerManager().SetTimer(TestTimer, this, &AChaseDollSpawner::Trigger, TestTriggerDelay, false);
+	}
+	if (UGameClockSubsystem* Clock = GetWorld()->GetSubsystem<UGameClockSubsystem>())
+	{
+		Clock->OnTimeAdvanced.AddDynamic(this, &AChaseDollSpawner::HandleTimeAdvanced);
 	}
 }
 
@@ -91,9 +97,48 @@ bool AChaseDollSpawner::FindSpawnPoint(FVector& OutLocation) const
 
 void AChaseDollSpawner::DespawnDoll()
 {
+	if (!IsValid(SpawnedDoll)) return;
+
+	SetBlackout(true, 0.05f);
+	GetWorldTimerManager().SetTimer(BlackoutTimer, this, &AChaseDollSpawner::FinishDespawn, 0.3f, false);
+}
+
+void AChaseDollSpawner::FinishDespawn()
+{
 	if (IsValid(SpawnedDoll))
 	{
 		SpawnedDoll->Destroy();
 	}
 	SpawnedDoll = nullptr;
+	SetBlackout(false, 0.3f);
+}
+
+void AChaseDollSpawner::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UGameClockSubsystem* Clock = GetWorld()->GetSubsystem<UGameClockSubsystem>())
+	{
+		Clock->OnTimeAdvanced.RemoveDynamic(this, &AChaseDollSpawner::HandleTimeAdvanced);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void AChaseDollSpawner::HandleTimeAdvanced(double PreviousSeconds, double CurrentSeconds)
+{
+	if (!IsValid(SpawnedDoll) || SpawnedDoll->GetState() == EChaseDollState::Caught) return;
+
+	const UGameClockSubsystem* Clock = GetWorld()->GetSubsystem<UGameClockSubsystem>();
+	const int32 Hour = Clock->GetHour();
+	
+	if (Hour >= DespawnHour && Hour < UHotelPhaseSettings::Get()->DayStartHour)
+	{
+		DespawnDoll();
+	}
+}
+
+void AChaseDollSpawner::SetBlackout(bool bOn, float FadeTime)
+{
+	if (APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0))
+	{
+		Cam->StartCameraFade(bOn ? 0.f : 1.f, bOn ? 1.f : 0.f, FadeTime, FLinearColor::Black, false, bOn);
+	}
 }

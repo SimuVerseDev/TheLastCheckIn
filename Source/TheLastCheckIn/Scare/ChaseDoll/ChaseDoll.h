@@ -42,6 +42,12 @@ public:
 	UFUNCTION(BlueprintImplementableEvent, Category = "ChaseDoll")
 	void OnCaughtPlayer();
 	
+	UFUNCTION(BlueprintPure, Category = "ChaseDoll")
+	EChaseDollState GetState() const
+	{
+		return State;
+	}
+	
 protected:
 	virtual void BeginPlay() override;
 	
