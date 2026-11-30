@@ -18,7 +18,7 @@ UMemoNotebookWidget::UMemoNotebookWidget(const FObjectInitializer& ObjectInitial
     : Super(ObjectInitializer)
 {
     static ConstructorHelpers::FObjectFinder<UFont> FontAsset(
-        TEXT("/Game/Desktop/Fonts/Pretendard-Regular_Font.Pretendard-Regular_Font"));
+        TEXT("/Game/Desktop/Fonts/NanumSonPyeonJiCe_Font.NanumSonPyeonJiCe_Font"));
     KoreanFont = FontAsset.Object;
 }
 
@@ -40,7 +40,7 @@ TSharedRef<SWidget> UMemoNotebookWidget::RebuildWidget()
         BlurSlot->SetOffsets(FMargin(0));
 
         UBorder* Page = WidgetTree->ConstructWidget<UBorder>();
-        Page->SetBrushColor(FLinearColor(0.91f, 0.85f, 0.69f, 0.94f));
+        Page->SetBrushColor(FLinearColor::Transparent);
         Page->SetPadding(FMargin(40));
         UCanvasPanelSlot* PageSlot = Details->AddChildToCanvas(Page);
         PageSlot->SetAnchors(FAnchors(0.18f, 0.12f, 0.82f, 0.88f));
@@ -92,13 +92,34 @@ void UMemoNotebookWidget::ExitReader()
     if (AMemoNotebookActor* Notebook = NotebookReference.Get()) Notebook->CloseReader();
 }
 
-FReply UMemoNotebookWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
+FReply UMemoNotebookWidget::NativeOnPreviewKeyDown(
+    const FGeometry& Geometry, const FKeyEvent& Event)
 {
-    if (Event.GetKey() == EKeys::E || Event.GetKey() == EKeys::Escape)
+    const FKey Key = Event.GetKey();
+
+    if (Key == EKeys::E || Key == EKeys::Escape)
     {
-        if (!Event.IsRepeat()) ExitReader();
+        if (!Event.IsRepeat())
+        {
+            ExitReader();
+        }
         return FReply::Handled();
     }
+
+    if (Key == EKeys::Left || Key == EKeys::Right)
+    {
+        if (!Event.IsRepeat())
+        {
+            if (AMemoNotebookActor* Notebook =
+                NotebookReference.Get())
+            {
+                Notebook->TurnPage(
+                    Key == EKeys::Right ? 1 : -1);
+            }
+        }
+        return FReply::Handled();
+    }
+
     return Super::NativeOnPreviewKeyDown(Geometry, Event);
 }
 

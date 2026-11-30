@@ -106,8 +106,7 @@ void AMemoNotebookActor::Tick(float DeltaSeconds)
     if (bContentShown) return;
     BlendRemaining -= DeltaSeconds;
     if (BlendRemaining > 0.0f) return;
-    FMemoDefinition Data;
-    if (!TryGetReadableMemo(Data) || !ReadingWidget || !ReadingWidget->DisplayMemo(Data.Title, Data.Body))
+    if (!DisplayPage(0))
     {
         CloseReader();
         return;
@@ -140,4 +139,49 @@ void AMemoNotebookActor::EndPlay(const EEndPlayReason::Type Reason)
 {
     CloseReader();
     Super::EndPlay(Reason);
+}
+
+bool AMemoNotebookActor::DisplayPage(int32 PageIndex)
+{
+    FMemoDefinition Data;
+    if (!ReadingWidget || !TryGetReadableMemo(Data))
+    {
+        return false;
+    }
+
+    const int32 PageCount = Data.Pages.IsEmpty()
+        ? 1 : Data.Pages.Num();
+
+    const int32 NewIndex =
+        FMath::Clamp(PageIndex, 0, PageCount - 1);
+
+    const FText& PageBody = Data.Pages.IsEmpty()
+        ? Data.Body : Data.Pages[NewIndex];
+
+    // 예: 야간 근무 수첩  (1 / 8)
+    const FText PageTitle = FText::Format(
+        NSLOCTEXT("MemoNotebook", "PageTitle",
+            "{0}  ({1} / {2})"),
+        Data.Title,
+        FText::AsNumber(NewIndex + 1),
+        FText::AsNumber(PageCount));
+
+    if (!ReadingWidget->DisplayMemo(PageTitle, PageBody))
+    {
+        return false;
+    }
+
+    CurrentPageIndex = NewIndex;
+    return true;
+}
+
+void AMemoNotebookActor::TurnPage(int32 Direction)
+{
+    // 카메라 이동 중에는 페이지를 넘기지 않습니다.
+    if (!bReading || !bContentShown || Direction == 0)
+    {
+        return;
+    }
+
+    DisplayPage(CurrentPageIndex + (Direction > 0 ? 1 : -1));
 }

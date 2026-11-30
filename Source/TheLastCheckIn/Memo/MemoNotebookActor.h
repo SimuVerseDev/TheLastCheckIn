@@ -24,6 +24,9 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="Memo|Notebook")
     void CloseReader();
+    
+    UFUNCTION(BlueprintCallable, Category="Memo|Notebook")
+    void TurnPage(int32 Direction);
 
 protected:
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -52,4 +55,8 @@ private:
     bool bContentShown = false;
     bool bPreviousMouseCursor = false;
     float BlendRemaining = 0.0f;
+    
+    bool DisplayPage(int32 PageIndex);
+
+    int32 CurrentPageIndex = 0;
 };
