@@ -2,6 +2,7 @@
 
 #include "Scare/ChaseDoll/ChaseDoll.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/AudioComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "NavigationSystem.h"
@@ -35,7 +36,7 @@ void AChaseDollSpawner::Trigger()
 	}
 	if (GiggleSound)
 	{
-		UGameplayStatics::PlaySound2D(this, GiggleSound);
+		GiggleAudio = UGameplayStatics::SpawnSound2D(this, GiggleSound);
 	}
 	GetWorldTimerManager().SetTimer(BlackoutTimer, this, &AChaseDollSpawner::SpawnBehindPlayer, BlackoutDuration, false);
 }
@@ -66,6 +67,12 @@ void AChaseDollSpawner::SpawnBehindPlayer()
 	{
 		Cam->StartCameraFade(1.f, 0.f, 0.3f, FLinearColor::Black, false, false);
 	}
+
+	if (IsValid(GiggleAudio))
+	{
+		GiggleAudio->FadeOut(0.3f, 0.f);
+	}
+	GiggleAudio = nullptr;
 }
 
 bool AChaseDollSpawner::FindSpawnPoint(FVector& OutLocation) const
@@ -118,6 +125,10 @@ void AChaseDollSpawner::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (UGameClockSubsystem* Clock = GetWorld()->GetSubsystem<UGameClockSubsystem>())
 	{
 		Clock->OnTimeAdvanced.RemoveDynamic(this, &AChaseDollSpawner::HandleTimeAdvanced);
+	}
+	if (IsValid(GiggleAudio))
+	{
+		GiggleAudio->Stop();
 	}
 	Super::EndPlay(EndPlayReason);
 }

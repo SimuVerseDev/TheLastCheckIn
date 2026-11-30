@@ -6,6 +6,7 @@
 
 class AChaseDoll;
 class USoundBase;
+class UAudioComponent;
 
 /*
 DT
@@ -53,6 +54,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<AChaseDoll> SpawnedDoll;
+
+	UPROPERTY()
+	TObjectPtr<UAudioComponent> GiggleAudio;
 
 	FTimerHandle BlackoutTimer;
 	FTimerHandle TestTimer;
