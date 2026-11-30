@@ -442,3 +442,27 @@ void ABellActor::Tick(float DeltaSeconds)
 	const float Swing = SwingAngle * FMath::Sin(RingElapsed * SwingFrequency * UE_TWO_PI);
 	SwingPivot->SetRelativeRotation(PivotHomeRotation + FRotator(0.0f, 0.0f, Swing));
 }
+
+UStaticMesh* ABellActor::GetPlacementBodyMesh() const
+{
+	return OriginalMesh.Get();
+}
+
+UStaticMesh* ABellActor::GetPlacementClapperMesh() const
+{
+	return Clapper ? Clapper->GetStaticMesh() : nullptr;
+}
+
+FTransform ABellActor::GetPlacementBodyTransform() const
+{
+	return Mesh
+		? Mesh->GetComponentTransform()
+		: GetActorTransform();
+}
+
+FTransform ABellActor::GetPlacementClapperTransform() const
+{
+	return Clapper
+		? Clapper->GetComponentTransform()
+		: GetActorTransform();
+}

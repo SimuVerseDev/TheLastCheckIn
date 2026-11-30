@@ -12,6 +12,10 @@ class UTextBlock;
 class AStaticMeshActor;
 class UShopPlacementComponent;
 class UShopPlacedProductComponent;
+class ABellActor;
+class ACameraActor;
+class UBellBoardPlacementComponent;
+class UStaticMeshComponent;
 
 /** Non-interactive placement instructions; gameplay retains movement and camera input. */
 UCLASS()
@@ -21,6 +25,7 @@ class THELASTCHECKIN_API UShopPlacementWidget : public UUserWidget
 public:
 	UPROPERTY() TObjectPtr<UShopPlacementComponent> Placement;
 	void SetStatus(const FText& Text);
+	
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeDestruct() override;
@@ -35,6 +40,10 @@ class THELASTCHECKIN_API UShopPlacementComponent : public UActorComponent
 	GENERATED_BODY()
 public:
 	UShopPlacementComponent();
+	bool IsBellPlacement() const { return bBellPlacement; }
+
+	// 구매 직후 또는 Slate 포커스를 다시 잡을 때 사용
+	void ApplyPlacementInput();
 	UFUNCTION(BlueprintCallable, Category="Shop")
 	bool PurchaseAndPlace(UDataTable* Table, FName ProductId, UUserWidget* ShopToClose, FText& Error);
 	UFUNCTION(BlueprintCallable, Category="Shop") bool ConfirmPlacement();
@@ -54,6 +63,17 @@ private:
 	UPROPERTY() TObjectPtr<UShopPurchaseSubsystem> Purchase;
 	UPROPERTY() TObjectPtr<AStaticMeshActor> Preview;
 	UPROPERTY() TObjectPtr<UShopPlacementWidget> Controls;
+	bool bBellPlacement = false;
+	bool bBellViewActive = false;
+	float BellBlendRemaining = 0.0f;
+	TWeakObjectPtr<UBellBoardPlacementComponent> ActiveBellBoard;
+	TWeakObjectPtr<ABellActor> SelectedBell;
+	TWeakObjectPtr<ACameraActor> ActiveBellCamera;
+	TWeakObjectPtr<AActor> PreviousViewTarget;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> BellPreviewClapper;
+	void UpdateBellPreview();
+	void CloseBellView();
 	TWeakObjectPtr<APawn> PlacementPawn;
 	TSharedPtr<class IInputProcessor> PlacementInput;
 	TWeakObjectPtr<UShopPlacedProductComponent> HoldCandidate;
