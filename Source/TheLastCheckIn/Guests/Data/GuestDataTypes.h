@@ -38,6 +38,8 @@ enum class EGuestState : uint8
 	ReadyToSit UMETA(DisplayName = "Ready To Sit"),
 	Seated UMETA(DisplayName = "Seated"),
 	LeavingDiningSeat UMETA(DisplayName = "Leaving Dining Seat"),
+	// 기존 BP에 저장된 상태 번호가 바뀌지 않도록 새 상태는 끝에 추가한다.
+	SittingDown UMETA(DisplayName = "Sitting Down"),
 };
 
 // 손님의 퇴실 방식 선택지 (자동, 플레이어의 요청, 랜덤) :

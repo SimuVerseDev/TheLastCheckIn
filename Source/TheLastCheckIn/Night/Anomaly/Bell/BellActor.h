@@ -85,6 +85,13 @@ public:
 	virtual bool CanUse_Implementation(AActor* Interactor) const override;
 	virtual FText GetUsePrompt_Implementation(AActor* Interactor) const override;
 	virtual bool Use_Implementation(AActor* Interactor) override;
+	
+	// 상점 설치 미리보기에 사용할 정상 메시와 부품 위치
+	UStaticMesh* GetPlacementBodyMesh() const;
+	UStaticMesh* GetPlacementClapperMesh() const;
+
+	FTransform GetPlacementBodyTransform() const;
+	FTransform GetPlacementClapperTransform() const;
 
 protected:
 	virtual void OnConstruction(const FTransform& Transform) override;

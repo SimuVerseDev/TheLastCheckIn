@@ -104,4 +104,5 @@ private:
 	TSet<int32> CleanedRooms;
 	TSet<FGuid> CheckedInStays;
 	bool bRoom205Purchased = false;
+	bool bHasViewedCCTV = false;
 };

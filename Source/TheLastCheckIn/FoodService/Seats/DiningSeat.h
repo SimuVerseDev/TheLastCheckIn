@@ -43,7 +43,7 @@ protected:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dining")
     TObjectPtr<UStaticMeshComponent> ChairMesh;
 
-    // 착석할 캡슐 중심 위치와 손님이 바라볼 방향.
+    // 착석 기준 위치와 손님이 바라볼 방향. 캡슐 보정은 GuestDiningComponent에서 적용한다.
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dining")
     TObjectPtr<UArrowComponent> SeatPoint;
 

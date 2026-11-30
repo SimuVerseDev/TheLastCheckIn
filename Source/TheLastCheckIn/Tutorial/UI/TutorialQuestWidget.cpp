@@ -115,7 +115,7 @@ void UTutorialQuestWidget::RefreshQuest()
 	case ETutorialStep::ViewCCTV:
 		Index = 5;
 		Title = NSLOCTEXT("Tutorial", "TitleCCTV", "야간 감시");
-		Desc = NSLOCTEXT("Tutorial", "DescCCTV", "CCTV를 연속으로 1시간 지켜보십시오.");
+		Desc = NSLOCTEXT("Tutorial", "DescCCTV", "CCTV를 확인하세요.");
 		ListHeader = INVTEXT("SURVEILLANCE (MIN)");
 		Count = FMath::FloorToInt(Tutorial->GetCCTVViewingMinutes());
 		Goal = 60;
