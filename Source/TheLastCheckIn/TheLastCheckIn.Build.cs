@@ -22,6 +22,8 @@ public class TheLastCheckIn : ModuleRules
 			"ProceduralMeshComponent",
 			"DeveloperSettings",
 			"NavigationSystem",
+			"LevelSequence",
+			"MovieScene",
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "SlateCore" });
