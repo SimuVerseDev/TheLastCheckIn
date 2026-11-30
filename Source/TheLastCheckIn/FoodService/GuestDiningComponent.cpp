@@ -2,6 +2,9 @@
 
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "Core/Time/GameClockSubsystem.h"
 #include "Core/Time/GameTimeMath.h"
 #include "Engine/TargetPoint.h"
@@ -508,6 +511,7 @@ void UGuestDiningComponent::AdvanceDining(double CurrentSeconds, bool bBreakfast
     const bool bAtSeat =
         State == EGuestState::MovingToDiningSeat
         || State == EGuestState::ReadyToSit
+        || State == EGuestState::SittingDown
         || State == EGuestState::Seated
         || State == EGuestState::LeavingDiningSeat;
 
@@ -582,20 +586,11 @@ void UGuestDiningComponent::AdvanceDining(double CurrentSeconds, bool bBreakfast
             return;
         }
 
-        if (MealType == EGuestMealType::Breakfast
-            && !PlaceBreakfastPlateOnTable())
-        {
-            BeginReturnToRoom();
-            return;
-        }
+        return;
+    }
 
-        // 석식 주문은 실제 착석이 끝난 뒤 생성한다.
-        if (MealType == EGuestMealType::Dinner
-            && !CreateDinnerOrder(CurrentSeconds))
-        {
-            BeginReturnToRoom();
-        }
-
+    if (State == EGuestState::SittingDown)
+    {
         return;
     }
 
@@ -775,9 +770,9 @@ bool UGuestDiningComponent::TrySitDown(double CurrentSeconds)
     }
 
     const FTransform SeatTransform = CurrentSeat->GetSeatTransform();
-    const FVector SeatLocation = SeatTransform.GetLocation();
-
     const FRotator SeatRotation(0.0f, SeatTransform.Rotator().Yaw,0.0f);
+    const FVector SeatLocation = SeatTransform.GetLocation()
+        + SeatRotation.RotateVector(SeatCapsuleOffset * Guest->GetActorScale3D());
 
     // 앉을 의자를 제외한 벽, 가구, 다른 손님과의 충돌을 검사한다.
     if (!CanPlaceGuest(SeatLocation, CurrentSeat))
@@ -804,7 +799,6 @@ bool UGuestDiningComponent::TrySitDown(double CurrentSeconds)
     bPlacedAtSeat = true;
 
     // 접근 이동이 끝난 뒤 착석 위치에 배치한다.
-    // 애니메이션은 이후 이 지점에 연결
     if (!Guest->SetActorLocationAndRotation(
             SeatLocation,
             SeatRotation,
@@ -819,7 +813,47 @@ bool UGuestDiningComponent::TrySitDown(double CurrentSeconds)
     Controller->SetControlRotation(SeatRotation);
     Controller->UseWaitingAvoidance();
 
+    // 캡슐은 가구 밖에 두고, 보이는 몸은 SeatPoint에 맞춘다.
+    if (USkeletalMeshComponent* Mesh = Guest->GetMesh())
+    {
+        SavedSeatMeshLocation = Mesh->GetRelativeLocation();
+        OffsetSeatMesh = Mesh;
+        Mesh->SetRelativeLocation(SavedSeatMeshLocation - SeatCapsuleOffset);
+    }
+
+    Guest->GuestState = EGuestState::SittingDown;
+    bStandUpCompleted = false;
+    bSeatedPose = false;
+    if (!PlayDiningMontage(SitDownMontage, false))
+    {
+        // 애니메이션을 재생할 수 없으면 바로 착석을 완료해 식사를 진행한다.
+        FinishSitDown();
+    }
+    return true;
+}
+
+void UGuestDiningComponent::FinishSitDown()
+{
+    AGuestCharacter* Guest = Cast<AGuestCharacter>(GetOwner());
+    ADiningSeat* CurrentSeat = Seat.Get();
+    if (!IsValid(Guest) || !bPlacedAtSeat || !bVisitActive)
+    {
+        return;
+    }
+    bSeatedPose = true;
+    const UGuestParty* Party = Guest->GetParty();
+    const UGameClockSubsystem* Clock = GetWorld()->GetSubsystem<UGameClockSubsystem>();
+    if (bReturning || !IsValid(CurrentSeat)
+        || !CurrentSeat->IsReservedBy(Guest, SeatReservationId)
+        || !IsValid(Party) || !Party->IsStaying()
+        || Party->GetStayId() != VisitStayId || !Clock)
+    {
+        // 방문이 취소됐거나 복귀 중이면 다음 식당 갱신에서 퇴장 처리를 이어간다.
+        NextReturnAttemptWorldSeconds = 0.0;
+        return;
+    }
     Guest->GuestState = EGuestState::Seated;
+    const double CurrentSeconds = Clock->GetTotalGameSeconds();
 
     const float StayMinutes =
         MealType == EGuestMealType::Dinner ? DinnerStayGameMinutes : SeatStayGameMinutes;
@@ -827,7 +861,11 @@ bool UGuestDiningComponent::TrySitDown(double CurrentSeconds)
     WaitUntilSeconds =
         CurrentSeconds + GameTime::MinutesToSeconds(FMath::Max(0.1f, StayMinutes));
 
-    return true;
+    if ((MealType == EGuestMealType::Breakfast && !PlaceBreakfastPlateOnTable())
+        || (MealType == EGuestMealType::Dinner && !CreateDinnerOrder(CurrentSeconds)))
+    {
+        BeginReturnToRoom();
+    }
 }
 
 bool UGuestDiningComponent::PrepareForMovement()
@@ -840,6 +878,13 @@ bool UGuestDiningComponent::TryLeaveSeat()
     if (!bPlacedAtSeat)
     {
         return true;
+    }
+
+    // 앉거나 일어나는 중에는 동작이 끝날 때까지 이동을 보류한다.
+    // 이동 요청이 반복돼도 몽타주를 다시 시작하지 않는다.
+    if (IsValid(ActiveDiningMontage))
+    {
+        return false;
     }
 
     AGuestCharacter* Guest = Cast<AGuestCharacter>(GetOwner());
@@ -882,6 +927,16 @@ bool UGuestDiningComponent::TryLeaveSeat()
     if (!CanPlaceGuest(ExitCenter, nullptr))
     {
         return false;
+    }
+
+    if (!bStandUpCompleted)
+    {
+        if (PlayDiningMontage(StandUpMontage, true))
+        {
+            return false;
+        }
+        bStandUpCompleted = true;
+        bSeatedPose = false;
     }
 
     if (!Guest->SetActorLocation(
@@ -976,6 +1031,16 @@ bool UGuestDiningComponent::CanPlaceGuest(const FVector& CapsuleCenter, const AA
 
 void UGuestDiningComponent::RestoreSeatMovement()
 {
+    StopDiningMontage();
+    // 퇴장, 방문 취소, 풀 반환 시 외형 위치를 원래대로 복구한다.
+    if (USkeletalMeshComponent* Mesh = OffsetSeatMesh.Get())
+    {
+        Mesh->SetRelativeLocation(SavedSeatMeshLocation);
+    }
+    OffsetSeatMesh.Reset();
+    bSeatedPose = false;
+    bStandingUp = false;
+    bStandUpCompleted = false;
     if (!bPlacedAtSeat)
     {
         return;
@@ -993,6 +1058,97 @@ void UGuestDiningComponent::RestoreSeatMovement()
     }
 
     bPlacedAtSeat = false;
+}
+
+bool UGuestDiningComponent::PlayDiningMontage(UAnimMontage* Montage, bool bInStandingUp)
+{
+    AGuestCharacter* Guest = Cast<AGuestCharacter>(GetOwner());
+    UAnimInstance* Anim = IsValid(Guest) && Guest->GetMesh()
+        ? Guest->GetMesh()->GetAnimInstance() : nullptr;
+    if (!IsValid(Montage) || !IsValid(Anim))
+    {
+        return false;
+    }
+    const uint32 Serial = ++DiningAnimationSerial;
+    if (Anim->Montage_Play(Montage) <= 0.0f)
+    {
+        return false;
+    }
+    ActiveDiningMontage = Montage;
+    DiningAnimInstance = Anim;
+    bStandingUp = bInStandingUp;
+    FOnMontageBlendingOutStarted BlendOut;
+    BlendOut.BindUObject(this, &UGuestDiningComponent::HandleDiningBlendOut, Serial);
+    Anim->Montage_SetBlendingOutDelegate(BlendOut, Montage);
+    FOnMontageEnded End;
+    End.BindUObject(this, &UGuestDiningComponent::HandleDiningMontageEnded, Serial);
+    Anim->Montage_SetEndDelegate(End, Montage);
+    return true;
+}
+
+void UGuestDiningComponent::HandleDiningBlendOut(
+    UAnimMontage* Montage, bool bInterrupted, uint32 Serial)
+{
+    if (Serial == DiningAnimationSerial && Montage == ActiveDiningMontage && !bInterrupted)
+    {
+        // 몽타주가 끝나며 자연스럽게 이어질 앉은 자세 또는 선 자세를 미리 선택한다.
+        bSeatedPose = !bStandingUp;
+    }
+}
+
+void UGuestDiningComponent::HandleDiningMontageEnded(
+    UAnimMontage* Montage, bool bInterrupted, uint32 Serial)
+{
+    if (Serial != DiningAnimationSerial || Montage != ActiveDiningMontage)
+    {
+        return;
+    }
+    ActiveDiningMontage = nullptr;
+    DiningAnimInstance.Reset();
+    if (bInterrupted)
+    {
+        // 동작이 중단되면 주문을 생성하거나 일어서기를 재시도하지 않고 복귀한다.
+        // 의자에서 나갈 때의 충돌 검사는 그대로 수행한다.
+        bStandUpCompleted = true;
+        bSeatedPose = false;
+        BeginReturnToRoom();
+        return;
+    }
+    if (bStandingUp)
+    {
+        bStandUpCompleted = true;
+        bSeatedPose = false;
+        TryLeaveSeat();
+        if (bReturning)
+        {
+            BeginReturnToRoom();
+        }
+    }
+    else
+    {
+        FinishSitDown();
+        if (bReturning)
+        {
+            BeginReturnToRoom();
+        }
+    }
+}
+
+void UGuestDiningComponent::StopDiningMontage()
+{
+    ++DiningAnimationSerial;
+    UAnimMontage* Montage = ActiveDiningMontage;
+    UAnimInstance* Anim = DiningAnimInstance.Get();
+    ActiveDiningMontage = nullptr;
+    DiningAnimInstance.Reset();
+    if (IsValid(Anim) && IsValid(Montage))
+    {
+        FOnMontageEnded EmptyEnd;
+        FOnMontageBlendingOutStarted EmptyBlend;
+        Anim->Montage_SetEndDelegate(EmptyEnd, Montage);
+        Anim->Montage_SetBlendingOutDelegate(EmptyBlend, Montage);
+        Anim->Montage_Stop(0.0f, Montage);
+    }
 }
 
 void UGuestDiningComponent::ReleaseSeatReservation()
