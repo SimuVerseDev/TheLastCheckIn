@@ -5,6 +5,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "Shop/ShopPlacedProductComponent.h"
+#include "Shop/BellBoardPlacementComponent.h"
+#include "Night/Anomaly/Bell/BellActor.h"
 
 void UShopPurchaseSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -43,12 +45,28 @@ bool UShopPurchaseSubsystem::BeginPurchase(UDataTable* Table, FName ProductId, F
 		Error = NSLOCTEXT("Shop", "InvalidProduct", "구매할 수 없는 상품입니다. 상품 데이터를 확인하세요.");
 		return false;
 	}
-	UStaticMesh* Mesh = Row->PreviewMesh.LoadSynchronous();
-	UClass* Class = Row->ActorClass.IsNull() ? AStaticMeshActor::StaticClass() : Row->ActorClass.LoadSynchronous();
-	if (!Mesh || !Class || !Class->IsChildOf(AActor::StaticClass()) || Class->HasAnyClassFlags(CLASS_Abstract | CLASS_Deprecated))
+	UStaticMesh* Mesh = nullptr;
+	UClass* Class = nullptr;
+
+	// 종은 기존 보드의 메시를 사용하고 기존 종을 복원합니다.
+	if (Row->PlacementMode != EShopPlacementMode::BellBoard)
 	{
-		Error = NSLOCTEXT("Shop", "MissingAsset", "상품의 메시 또는 액터 클래스를 불러올 수 없습니다.");
-		return false;
+		Mesh = Row->PreviewMesh.LoadSynchronous();
+
+		Class = Row->ActorClass.IsNull()
+			? AStaticMeshActor::StaticClass()
+			: Row->ActorClass.LoadSynchronous();
+
+		if (!Mesh
+			|| !Class
+			|| !Class->IsChildOf(AActor::StaticClass())
+			|| Class->HasAnyClassFlags(CLASS_Abstract | CLASS_Deprecated))
+		{
+			Error = NSLOCTEXT(
+				"Shop", "MissingAsset",
+				"상품의 메시 또는 액터 클래스를 불러올 수 없습니다.");
+			return false;
+		}
 	}
 	// Copy the charged price and assets: later edits to the catalog cannot change the refund.
 	PendingProduct = *Row;
@@ -79,6 +97,15 @@ AActor* UShopPurchaseSubsystem::ConfirmPurchase(const FTransform& Transform, FTe
 {
 	Error = FText::GetEmpty();
 	if (bChanging || !bPending) return nullptr;
+	
+	if (PendingProduct.PlacementMode == EShopPlacementMode::BellBoard)
+	{
+		Error = NSLOCTEXT(
+			"Shop", "BellRequiresSlot",
+			"종은 종 보드의 빈자리에 설치해야 합니다.");
+		return nullptr;
+	}
+	
 	AActor* Product = nullptr;
 	FName ProductId = PendingId;
 	{
@@ -123,4 +150,51 @@ AActor* UShopPurchaseSubsystem::ConfirmPurchase(const FTransform& Transform, FTe
 	}
 	OnPurchaseConfirmed.Broadcast(ProductId, Product);
 	return Product;
+}
+
+bool UShopPurchaseSubsystem::ConfirmBellPurchase(
+	UBellBoardPlacementComponent* Board,
+	ABellActor* Bell,
+	FText& Error)
+{
+	Error = FText::GetEmpty();
+
+	if (bChanging
+		|| !bPending
+		|| PendingProduct.PlacementMode != EShopPlacementMode::BellBoard)
+	{
+		Error = NSLOCTEXT(
+			"Shop", "NoBellPurchase",
+			"진행 중인 종 구매가 없습니다.");
+		return false;
+	}
+
+	if (!IsValid(Board)
+		|| Board->GetWorld() != GetWorld()
+		|| !IsValid(Board->GetOwner())
+		|| Board->GetOwner()->IsActorBeingDestroyed()
+		|| !Board->CanPlaceAt(Bell))
+	{
+		Error = NSLOCTEXT(
+			"Shop", "InvalidBellSlot",
+			"설치할 수 없는 자리입니다. 다른 빈자리를 선택하세요.");
+		return false;
+	}
+
+	const FName ProductId = PendingId;
+
+	{
+		TGuardValue<bool> Guard(bChanging, true);
+
+		// 복원 이벤트에서 다시 구매/취소가 호출되어도
+		// 같은 거래를 중복 처리하지 않도록 먼저 확정합니다.
+		ClearPending();
+		Bell->RestoreBell();
+	}
+
+	OnPurchaseConfirmed.Broadcast(
+		ProductId,
+		IsValid(Bell) ? Bell : nullptr);
+
+	return true;
 }
