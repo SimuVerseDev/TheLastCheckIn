@@ -11,6 +11,9 @@ class AGuestCharacter;
 class ATargetPoint;
 class UFoodDefinition;
 class AFoodPlateActor;
+class UAnimMontage;
+class UAnimInstance;
+class USkeletalMeshComponent;
 
 // 손님 한 명의 식당 이동, 착석, 주문, 객실 복귀를 관리
 UCLASS(ClassGroup = (Guests), meta = (BlueprintSpawnableComponent))
@@ -78,7 +81,20 @@ public:
     bool PrepareForMovement();
     void ResetForPool();
 
+    UFUNCTION(BlueprintPure, Category = "Guests|Dining")
+    bool ShouldUseSeatedPose() const { return bSeatedPose; }
+
 protected:
+    UPROPERTY(EditAnywhere, Category = "Dining|Animation")
+    TObjectPtr<UAnimMontage> SitDownMontage;
+
+    UPROPERTY(EditAnywhere, Category = "Dining|Animation")
+    TObjectPtr<UAnimMontage> StandUpMontage;
+
+    // 착석 방향 기준 캡슐 위치 보정(X: 앞, Y: 오른쪽, Z: 위). 메시는 반대로 옮겨 앉는 위치를 유지한다.
+    UPROPERTY(EditAnywhere, Category = "Dining|Seat", meta = (Units = "cm"))
+    FVector SeatCapsuleOffset = FVector::ZeroVector;
+
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     
     // 손님 기준으로 접시를 들고 이동할 위치와 회전.
@@ -131,6 +147,11 @@ private:
     bool TryMoveToSeat(AGuestCharacter* Guest, ATargetPoint* ApproachPoint);
     bool TrySitDown(double CurrentSeconds);
     bool TryLeaveSeat();
+    void FinishSitDown();
+    bool PlayDiningMontage(UAnimMontage* Montage, bool bStandingUp);
+    void HandleDiningBlendOut(UAnimMontage* Montage, bool bInterrupted, uint32 Serial);
+    void HandleDiningMontageEnded(UAnimMontage* Montage, bool bInterrupted, uint32 Serial);
+    void StopDiningMontage();
 
     bool CanPlaceGuest(const FVector& CapsuleCenter, const AActor* IgnoredActor) const;
 
@@ -193,6 +214,8 @@ private:
     double NextStartAttemptWorldSeconds = 0.0;
 
     FVector SeatExitFloorLocation = FVector::ZeroVector;
+    FVector SavedSeatMeshLocation = FVector::ZeroVector;
+    TWeakObjectPtr<USkeletalMeshComponent> OffsetSeatMesh;
 
     uint8 SavedMovementMode = 0;
     uint8 SavedCustomMovementMode = 0;
@@ -200,6 +223,14 @@ private:
     bool bVisitActive = false;
     bool bReturning = false;
     bool bPlacedAtSeat = false;
+    bool bSeatedPose = false;
+    bool bStandingUp = false;
+    bool bStandUpCompleted = false;
+    uint32 DiningAnimationSerial = 0;
+    TWeakObjectPtr<UAnimInstance> DiningAnimInstance;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UAnimMontage> ActiveDiningMontage;
 
     // 좌석과 메뉴를 확보하고 출발을 기다리는 상태.
     bool bDinnerPrepared = false;
