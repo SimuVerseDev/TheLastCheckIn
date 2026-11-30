@@ -14,6 +14,12 @@ class AFoodPlateActor;
 class UAnimMontage;
 class UAnimInstance;
 class USkeletalMeshComponent;
+class UHKCarryComponent;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
+    FDinnerServed,
+    const FFoodOrderRecord&,
+    Order);
 
 // 손님 한 명의 식당 이동, 착석, 주문, 객실 복귀를 관리
 UCLASS(ClassGroup = (Guests), meta = (BlueprintSpawnableComponent))
@@ -68,6 +74,16 @@ public:
     UFUNCTION(BlueprintPure, Category = "Guests|Dining")
     bool GetDinnerOrder(FFoodOrderRecord& OutOrder) const;
 
+    UFUNCTION(BlueprintPure, Category = "Guests|Dining")
+    bool CanServeDinner(AActor* Interactor) const;
+
+    UFUNCTION(BlueprintCallable, Category = "Guests|Dining")
+    bool TryServeDinner(AActor* Interactor);
+
+    // 음식 제공이 완료되면 주문과 제공 결과를 전달한다.
+    UPROPERTY(BlueprintAssignable, Category = "Guests|Dining")
+    FDinnerServed OnDinnerServed;
+
     // 주문에 기록된 투숙 번호와 현재 석식 방문 번호를 확인한다.
     bool MatchesDinnerVisit(const FGuid& StayId, const FGuid& InVisitId) const
     {
@@ -114,10 +130,15 @@ protected:
         meta = (ClampMin = "0.1", Units = "min"))
     float SeatStayGameMinutes = 30.0f;
 
-    // 음식 제공 기능을 연결하기 전, 석식 착석 후 머무를 게임 시간.
+    // 석식 착석 후 음식을 기다리는 게임 시간.
     UPROPERTY(EditAnywhere, Category = "Dining|Dinner",
         meta = (ClampMin = "0.1", Units = "min"))
     float DinnerStayGameMinutes = 30.0f;
+
+    // 음식을 받은 뒤 식사하는 게임 시간.
+    UPROPERTY(EditAnywhere, Category = "Dining|Dinner",
+        meta = (ClampMin = "0.1", Units = "min"))
+    float DinnerEatGameMinutes = 30.0f;
 
     // 이동이 끝나지 않으면 복귀를 시도할 월드 시간.
     UPROPERTY(EditAnywhere, Category = "Dining|Movement",
@@ -125,6 +146,27 @@ protected:
     float MovementTimeoutSeconds = 60.0f;
 
 private:
+    // 착석, 투숙, 좌석 예약, 대기 시간을 확인하고 현재 주문을 조회한다.
+    bool GetWaitingDinnerOrder(
+        FFoodOrderRecord& OutOrder, double& OutCurrentSeconds) const;
+
+    // 플레이어가 들고 있는 접시와 운반 컴포넌트를 조회한다.
+    AFoodPlateActor* GetHeldDinnerPlate(
+        AActor* Interactor, UHKCarryComponent*& OutCarry) const;
+
+    // 주문 접수가 끝났고 접시를 놓을 수 있는지 확인한다.
+    bool CanReceiveDinner(
+        const AFoodPlateActor* IncomingPlate = nullptr) const;
+
+    // 음식을 정리하고 빈 접시를 회수할 수 있게 한다.
+    void ClearDinnerPlate();
+
+    UPROPERTY(Transient)
+    TObjectPtr<AFoodPlateActor> DinnerPlate;
+
+    bool bDinnerServed = false;
+    bool bServingDinner = false;
+
     // 조식과 석식에 공통으로 적용할 출발 조건과 방문 기록.
     AGuestCharacter* GetGuestReadyToVisit(double CurrentSeconds) const;
     void BeginVisit(EGuestMealType InMealType, const FGuid& StayId, int64 DayIndex);

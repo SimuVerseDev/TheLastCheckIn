@@ -12,6 +12,7 @@
 #include "Engine/TargetPoint.h"
 #include "GuestCharacter.h"
 #include "Guests/GuestCrowdFollowingComponent.h"
+#include "Guests/GuestYieldComponent.h"
 #include "Navigation/CrowdFollowingComponent.h"
 #include "NavigationSystem.h"
 #include "TimerManager.h"
@@ -29,6 +30,8 @@ AGuestAIController::AGuestAIController(const FObjectInitializer& ObjectInitializ
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<
 		UGuestCrowdFollowingComponent>(TEXT("PathFollowingComponent")))
 {
+	YieldComponent = CreateDefaultSubobject<UGuestYieldComponent>(
+		TEXT("YieldComponent"));
 }
 
 bool AGuestAIController::StartGuestAI(AActor* StartTarget)
@@ -148,6 +151,12 @@ bool AGuestAIController::StartGuestAI(AActor* StartTarget)
 
 void AGuestAIController::StopGuestAI()
 {
+	// 이동 종료나 정상 대기로 전환할 때 양보 처리도 종료한다.
+	if (YieldComponent)
+	{
+		YieldComponent->ResetRecovery(false);
+	}
+	
 	GetWorldTimerManager().ClearTimer(FinalApproachTimerHandle);
 	NearGoalStallStartedAt = -1.0;
 
@@ -216,6 +225,12 @@ void AGuestAIController::OnPossess(APawn* InPawn)
 
 void AGuestAIController::UseWaitingAvoidance()
 {
+	// 이동 종료나 정상 대기로 전환할 때 양보 처리도 종료한다.
+	if (YieldComponent)
+	{
+		YieldComponent->ResetRecovery(false);
+	}
+	
 	GetWorldTimerManager().ClearTimer(FinalApproachTimerHandle);
 	NearGoalStallStartedAt = -1.0;
 
@@ -229,6 +244,12 @@ void AGuestAIController::UseWaitingAvoidance()
 
 void AGuestAIController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	// 이동 종료나 정상 대기로 전환할 때 양보 처리도 종료한다.
+	if (YieldComponent)
+	{
+		YieldComponent->ResetRecovery(false);
+	}
+	
 	GetWorldTimerManager().ClearTimer(FinalApproachTimerHandle);
 	Super::EndPlay(EndPlayReason);
 }
@@ -319,6 +340,12 @@ void AGuestAIController::PauseForAction()
 		return;
 	}
 
+	// 양보 중이던 이동을 복원한 뒤 동작 일시정지 절차에 넘긴다.
+	if (YieldComponent)
+	{
+		YieldComponent->ResetRecovery(true);
+	}
+
 	NearGoalStallStartedAt = -1.0;
 
 	UBrainComponent* Brain = GetBrainComponent();
@@ -331,8 +358,8 @@ void AGuestAIController::PauseForAction()
 
 	const EPathFollowingStatus::Type Status = GetMoveStatus();
 
-	if (Status == EPathFollowingStatus::Moving ||
-		Status == EPathFollowingStatus::Waiting)
+	if (Status == EPathFollowingStatus::Moving
+		|| Status == EPathFollowingStatus::Waiting)
 	{
 		const FAIRequestID MoveId = GetCurrentMoveRequestID();
 
@@ -352,12 +379,13 @@ void AGuestAIController::ResumeAfterAction()
 
 	ActionPausedMoveId = FAIRequestID::InvalidRequest;
 	ActionPausedBrain.Reset();
+
 	NearGoalStallStartedAt = -1.0;
 
-	// 일시정지한 이동 요청만 재개
-	if (MoveId.IsValid() &&
-		GetCurrentMoveRequestID() == MoveId &&
-		GetMoveStatus() == EPathFollowingStatus::Paused)
+	// 동작 때문에 일시정지했던 이동 요청만 재개한다.
+	if (MoveId.IsValid()
+		&& GetCurrentMoveRequestID() == MoveId
+		&& GetMoveStatus() == EPathFollowingStatus::Paused)
 	{
 		ResumeMove(MoveId);
 	}
@@ -366,17 +394,35 @@ void AGuestAIController::ResumeAfterAction()
 	{
 		Brain->ResumeLogic(TEXT("Guest action finished"));
 	}
+
+	// 이동을 재개했으면 정체 검사도 다시 시작한다.
+	if (YieldComponent)
+	{
+		YieldComponent->StartMonitoring();
+	}
 }
 
 FAIRequestID AGuestAIController::RequestMove(
 	const FAIMoveRequest& MoveRequest,
 	FNavPathSharedPtr Path)
 {
+	// 이전 이동의 타이머와 양보 이동을 먼저 정리한다.
+	if (YieldComponent)
+	{
+		YieldComponent->ResetRecovery(false);
+	}
+
 	const FAIRequestID MoveId =
 		Super::RequestMove(MoveRequest, Path);
 
-	// 동작 중 새 이동 요청도 일시정지
+	// 동작 중이라면 새 이동 요청도 일시정지한다.
 	PauseForAction();
+
+	// 정상적으로 이동 중일 때만 정체 검사를 시작한다.
+	if (YieldComponent)
+	{
+		YieldComponent->StartMonitoring();
+	}
 
 	return MoveId;
 }

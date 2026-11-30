@@ -80,6 +80,10 @@ public:
     FRotator GetServingRotation() const;
 
 protected:
+    // 이 진열대에 넣을 수 있는 음식. 미지정 시 먼저 담은 음식 종류를 따른다.
+    UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "Food|Buffet")
+    TObjectPtr<UFoodDefinition> AllowedFoodDefinition = nullptr;
+    
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "Food|Queue")
     TArray<TObjectPtr<ATargetPoint>> QueuePoints;
 

@@ -120,6 +120,7 @@ bool AFoodPlateActor::CanInteractWhileCarrying_Implementation(AActor* Interactor
 bool AFoodPlateActor::CanInteract_Implementation(AActor* Interactor) const
 {
     return !bGuestOwned
+        && !bDinnerServed
         && !IsCarried()
         && FindEmptySlot(FoodPlacement::GetHeldFood(Interactor)) != nullptr;
 }
@@ -179,9 +180,74 @@ void AFoodPlateActor::ClearFood()
     }
 }
 
-void AFoodPlateActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
+UFoodDefinition* AFoodPlateActor::GetServingFood() const
 {
-    if (bGuestOwned)
+    // 석식에는 완성된 음식 하나가 담긴 접시만 제공한다.
+    if (bGuestOwned || bDinnerServed || GetFoodCount() != 1)
+    {
+        return nullptr;
+    }
+
+    const AFoodItemActor* Food = GetFood();
+
+    if (!IsValid(Food) || !Food->IsReadyToEat())
+    {
+        return nullptr;
+    }
+
+    UFoodDefinition* Definition = Food->GetFoodDefinition();
+
+    return IsValid(Definition) ? Definition : nullptr;
+}
+
+void AFoodPlateActor::SetDinnerServed(bool bServed)
+{
+    if (bDinnerServed == bServed)
+    {
+        return;
+    }
+
+    if (bServed)
+    {
+        bPickupAllowedBeforeDinner = bCanBePickedUp;
+        CollisionBeforeDinner = Mesh->GetCollisionEnabled();
+    }
+
+    bDinnerServed = bServed;
+
+    bCanBePickedUp = bServed
+        ? false
+        : bPickupAllowedBeforeDinner;
+
+    for (const TObjectPtr<UFoodSnapSlotComponent>& Slot : FoodSlots)
+    {
+        if (!IsValid(Slot.Get()))
+        {
+            continue;
+        }
+
+        Slot->bAllowPickup = !bServed;
+
+        AFoodItemActor* Food = Slot->GetFood();
+
+        if (IsValid(Food) && IsValid(Food->GetMesh()))
+        {
+            // 식사 중인 음식이 상호작용 대상으로 잡히지 않게 한다.
+            Food->GetMesh()->SetCollisionResponseToChannel(
+                ECC_Visibility,
+                bServed ? ECR_Ignore : ECR_Block);
+        }
+    }
+
+    Mesh->SetSimulatePhysics(false);
+    Mesh->SetCollisionEnabled(
+        bServed ? ECollisionEnabled::NoCollision : CollisionBeforeDinner);
+}
+
+void AFoodPlateActor::EndPlay(
+    const EEndPlayReason::Type EndPlayReason)
+{
+    if (bGuestOwned || bDinnerServed)
     {
         ClearFood();
     }
