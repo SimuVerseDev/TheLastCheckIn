@@ -19,12 +19,49 @@
 #include "FoodService/GuestDiningComponent.h"
 #include "FoodService/Seats/DiningSeat.h"
 #include "FoodService/Data/FoodDefinition.h"
+#include "FoodService/UI/DinnerOrderWidget.h"
+#include "GameFramework/PlayerController.h"
+#include "Core/UI/UILayers.h"
 
 AGuestScheduleManager::AGuestScheduleManager()
 {
     PrimaryActorTick.bCanEverTick = false;
 
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot")));
+}
+
+bool AGuestScheduleManager::IsDinnerTime(double CurrentSeconds) const
+{
+    if (!bEnableDinner || DinnerStartHour >= DinnerEndHour)
+    {
+        return false;
+    }
+
+    const double SecondsOfDay = GameTime::GetSecondsOfDay(CurrentSeconds);
+    return SecondsOfDay >= GameTime::HoursToSeconds(DinnerStartHour)
+        && SecondsOfDay < GameTime::HoursToSeconds(DinnerEndHour);
+}
+
+void AGuestScheduleManager::EnsureDinnerOrderWidget()
+{
+    if (IsValid(DinnerOrderWidget.Get()) || !DinnerOrderWidgetClass)
+    {
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    APlayerController* Player = World ? World->GetFirstPlayerController() : nullptr;
+    if (!IsValid(Player) || !Player->IsLocalPlayerController())
+    {
+        return;
+    }
+
+    DinnerOrderWidget = CreateWidget<UDinnerOrderWidget>(Player, DinnerOrderWidgetClass);
+    if (IsValid(DinnerOrderWidget.Get()))
+    {
+        DinnerOrderWidget->SetScheduleManager(this);
+        DinnerOrderWidget->AddToPlayerScreen(UILayer::HUD);
+    }
 }
 
 void AGuestScheduleManager::BeginPlay()
@@ -67,10 +104,18 @@ void AGuestScheduleManager::BeginPlay()
     {
         UE_LOG(LogGuests, Error, TEXT("GuestSchedule: Arrivals disabled due to configuration errors. Fix the settings and restart play."));
     }
+
+    EnsureDinnerOrderWidget();
 }
 
 void AGuestScheduleManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    if (IsValid(DinnerOrderWidget.Get()))
+    {
+        DinnerOrderWidget->RemoveFromParent();
+        DinnerOrderWidget = nullptr;
+    }
+
     if (Clock.IsValid())
     {
         Clock->OnTimeAdvanced.RemoveDynamic(
@@ -139,6 +184,9 @@ void AGuestScheduleManager::HandleTimeAdvanced(double PreviousSeconds, double Cu
     UpdateDinner(CurrentSeconds);
 
     TryAdmitGuest(CurrentSeconds);
+
+    // 시작 시 플레이어가 준비되지 않았다면 기존 시계 이벤트에서 다시 시도한다.
+    EnsureDinnerOrderWidget();
 }
 
 bool AGuestScheduleManager::HasAvailableRoom() const

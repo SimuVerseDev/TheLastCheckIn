@@ -1484,6 +1484,52 @@ bool UGuestDiningComponent::GetDinnerOrder(FFoodOrderRecord& OutOrder) const
         && Orders->GetOrder(DinnerOrderId, OutOrder);
 }
 
+bool UGuestDiningComponent::GetDinnerOrderUIData(
+    const FGuid& ExpectedOrderId, FDinnerOrderUIData& OutData) const
+{
+    OutData = FDinnerOrderUIData();
+
+    FFoodOrderRecord Order;
+    double CurrentSeconds = 0.0;
+    if (bDinnerServed
+        || !GetWaitingDinnerOrder(Order, CurrentSeconds)
+        || Order.OrderId != ExpectedOrderId
+        || Order.State != EFoodOrderState::Accepted
+        || Order.Service != EFoodOrderService::Restaurant
+        || Order.Items.Num() != 1
+        || !IsValid(Order.Items[0].Food.Get()))
+    {
+        return false;
+    }
+
+    const ADiningSeat* CurrentSeat = Seat.Get();
+    if (!IsValid(CurrentSeat))
+    {
+        return false;
+    }
+
+    OutData.OrderId = Order.OrderId;
+    OutData.TableNumber = CurrentSeat->GetTableNumber();
+    OutData.SeatSide = CurrentSeat->GetSeatSide();
+    OutData.MenuName = Order.Items[0].Food->DisplayName;
+    OutData.bWaitTimePaused = IsTutorialDinnerPending(GetWorld());
+
+    if (!OutData.bWaitTimePaused)
+    {
+        // 퇴실이 먼저 예정되어 있다면 퇴실까지 남은 시간을 표시한다.
+        double Deadline = WaitUntilSeconds;
+        const AGuestCharacter* Guest = Cast<AGuestCharacter>(GetOwner());
+        const UGuestParty* Party = Guest ? Guest->GetParty() : nullptr;
+        if (IsValid(Party) && Party->GetCheckoutTime() >= 0.0)
+        {
+            Deadline = FMath::Min(Deadline, Party->GetCheckoutTime());
+        }
+        OutData.RemainingGameSeconds = FMath::Max(0.0, Deadline - CurrentSeconds);
+    }
+
+    return true;
+}
+
 bool UGuestDiningComponent::CanReceiveDinner(
     const AServingDishActor* IncomingPlate) const
 {
