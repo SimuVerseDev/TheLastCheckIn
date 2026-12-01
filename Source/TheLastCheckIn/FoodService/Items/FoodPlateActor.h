@@ -32,12 +32,6 @@ public:
 	void SetGuestOwned();
 	void ClearFood();
 
-    // 완성된 음식 하나가 담겨 있으면 해당 음식 정보를 반환한다.
-    UFoodDefinition* GetServingFood() const;
-
-    // 식사 중에는 접시와 음식을 가져가지 못하게 한다.
-    void SetDinnerServed(bool bServed);
-
 	virtual bool CanInteract_Implementation(AActor* Interactor) const override;
 	virtual bool CanInteractWhileCarrying_Implementation(AActor* Interactor) const override;
 	virtual FText GetInteractPrompt_Implementation(AActor* Interactor) const override;
@@ -49,6 +43,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Food")
 	TObjectPtr<UFoodSnapSlotComponent> FoodSlot;
+	
+	// 이 접시에 담을 수 있는 음식. 비어 있으면 음식 종류를 제한하지 않는다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Food|Filter")
+	TArray<TObjectPtr<UFoodDefinition>> AllowedFoods;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Food")
 	TArray<TObjectPtr<UFoodSnapSlotComponent>> FoodSlots;
@@ -65,9 +63,4 @@ private:
 
 	bool bGuestOwned = false;
 
-    bool bDinnerServed = false;
-    bool bPickupAllowedBeforeDinner = true;
-
-    ECollisionEnabled::Type CollisionBeforeDinner =
-        ECollisionEnabled::QueryAndPhysics;
 };

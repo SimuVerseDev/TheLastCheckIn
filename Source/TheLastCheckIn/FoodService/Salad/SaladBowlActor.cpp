@@ -5,6 +5,8 @@
 #include "Engine/World.h"
 #include "FoodService/Data/FoodDefinition.h"
 #include "FoodService/Items/FoodItemActor.h"
+#include "FoodService/Items/ServingDishActor.h"
+#include "FoodService/Pool/ServingDishPoolSubsystem.h"
 #include "FoodService/Pool/FoodPoolSubsystem.h"
 #include "Housekeeping/Core/Carry/HKCarryComponent.h"
 
@@ -50,7 +52,8 @@ bool ASaladBowlActor::HasAllIngredients() const
 
 	for (const FSaladBowlIngredient& Ingredient : Ingredients)
 	{
-		if (IsValid(Ingredient.Food) && !AddedFoods.Contains(Ingredient.Food))
+		if (!IsValid(Ingredient.Food.Get())
+            || !AddedFoods.Contains(Ingredient.Food))
 		{
 			return false;
 		}
@@ -97,6 +100,11 @@ bool ASaladBowlActor::CanAdd(const AFoodItemActor* Food) const
 
 bool ASaladBowlActor::CanInteract_Implementation(AActor* Interactor) const
 {
+    if (HasAllIngredients())
+    {
+        return CanTakeCompletedSalad(Interactor);
+    }
+
 	return CanAdd(FindHeldFood(Interactor));
 }
 
@@ -107,11 +115,25 @@ bool ASaladBowlActor::CanInteractWhileCarrying_Implementation(AActor* Interactor
 
 FText ASaladBowlActor::GetInteractPrompt_Implementation(AActor* Interactor) const
 {
+    if (HasAllIngredients())
+    {
+        return NSLOCTEXT(
+            "Food",
+            "TakeCompletedSalad",
+            "완성 샐러드 꺼내기");
+    }
+
 	return AddPrompt;
 }
 
 void ASaladBowlActor::Interact_Implementation(AActor* Interactor)
 {
+    if (HasAllIngredients())
+    {
+        TryTakeCompletedSalad(Interactor);
+        return;
+    }
+
 	AFoodItemActor* Food = FindHeldFood(Interactor);
 	if (!CanAdd(Food))
 	{
@@ -164,6 +186,99 @@ void ASaladBowlActor::Interact_Implementation(AActor* Interactor)
 
 		OnBowlFilled.Broadcast();
 	}
+}
+
+bool ASaladBowlActor::CanTakeCompletedSalad(AActor* Interactor) const
+{
+    if (bAdding
+        || !HasAllIngredients()
+        || !ServingDishClass
+        || !IsValid(CompletedFood.Get())
+        || !IsValid(Interactor)
+        || Interactor->GetWorld() != GetWorld())
+    {
+        return false;
+    }
+
+    const AServingDishActor* Defaults =
+        ServingDishClass->GetDefaultObject<AServingDishActor>();
+
+    if (Defaults->GetAllowedFood() != CompletedFood.Get())
+    {
+        return false;
+    }
+
+    const UHKCarryComponent* Carry =
+        Interactor->FindComponentByClass<UHKCarryComponent>();
+
+    return IsValid(Carry) && !Carry->IsCarrying();
+}
+
+bool ASaladBowlActor::TryTakeCompletedSalad(AActor* Interactor)
+{
+    if (!CanTakeCompletedSalad(Interactor))
+    {
+        return false;
+    }
+
+    // 꺼내기 도중 재료 추가나 중복 꺼내기를 막는다.
+    TGuardValue<bool> AddingGuard(bAdding, true);
+
+    UServingDishPoolSubsystem* DishPool =
+        GetWorld()->GetSubsystem<UServingDishPoolSubsystem>();
+
+    UFoodPoolSubsystem* FoodPool =
+        GetWorld()->GetSubsystem<UFoodPoolSubsystem>();
+
+    if (!IsValid(DishPool) || !IsValid(FoodPool))
+    {
+        return false;
+    }
+
+    const FTransform OutputTransform =
+        ServingTransform * GetActorTransform();
+
+    AServingDishActor* Dish = DishPool->AcquireDish(
+        ServingDishClass,
+        OutputTransform);
+
+    if (!IsValid(Dish))
+    {
+        return false;
+    }
+
+    const FGuid DishLease = Dish->GetLeaseId();
+
+    AFoodItemActor* Food = FoodPool->AcquireFood(
+        CompletedFood.Get(),
+        EFoodCookState::Cooked,
+        OutputTransform);
+
+    if (!IsValid(Food))
+    {
+        DishPool->ReleaseDish(Dish, DishLease);
+        return false;
+    }
+
+    const FGuid FoodLease = Food->GetLeaseId();
+
+    if (!Dish->TryPlacePreparedFood(Food))
+    {
+        FoodPool->ReleaseFood(Food, FoodLease);
+        DishPool->ReleaseDish(Dish, DishLease);
+        return false;
+    }
+
+    if (!Dish->Use_Implementation(Interactor))
+    {
+        // 그릇 반환 시 담긴 음식도 함께 정리한다.
+        DishPool->ReleaseDish(Dish, DishLease);
+        return false;
+    }
+
+    // 완성품을 손에 든 뒤에만 조립용 볼을 비운다.
+    ResetBowl();
+    return true;
 }
 
 void ASaladBowlActor::SetComponentShown(FName ComponentName, bool bShown)

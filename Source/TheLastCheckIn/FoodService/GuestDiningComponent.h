@@ -11,6 +11,7 @@ class AGuestCharacter;
 class ATargetPoint;
 class UFoodDefinition;
 class AFoodPlateActor;
+class AServingDishActor;
 class UAnimMontage;
 class UAnimInstance;
 class USkeletalMeshComponent;
@@ -130,10 +131,15 @@ protected:
         meta = (ClampMin = "0.1", Units = "min"))
     float SeatStayGameMinutes = 30.0f;
 
-    // 석식 착석 후 음식을 기다리는 게임 시간.
+    // 착석 후 주문을 접수받을 때까지 기다리는 게임 시간.
     UPROPERTY(EditAnywhere, Category = "Dining|Dinner",
         meta = (ClampMin = "0.1", Units = "min"))
     float DinnerStayGameMinutes = 30.0f;
+
+    // 주문 접수 후 음식이 나올 때까지 기다리는 게임 시간.
+    UPROPERTY(EditAnywhere, Category = "Dining|Dinner",
+        meta = (ClampMin = "0.1", Units = "min"))
+    float DinnerServeWaitGameMinutes = 60.0f;
 
     // 음식을 받은 뒤 식사하는 게임 시간.
     UPROPERTY(EditAnywhere, Category = "Dining|Dinner",
@@ -150,19 +156,22 @@ private:
     bool GetWaitingDinnerOrder(
         FFoodOrderRecord& OutOrder, double& OutCurrentSeconds) const;
 
-    // 플레이어가 들고 있는 접시와 운반 컴포넌트를 조회한다.
-    AFoodPlateActor* GetHeldDinnerPlate(
+    // 플레이어가 들고 있는 서빙용 그릇을 조회한다.
+    AServingDishActor* GetHeldDinnerPlate(
         AActor* Interactor, UHKCarryComponent*& OutCarry) const;
 
-    // 주문 접수가 끝났고 접시를 놓을 수 있는지 확인한다.
+    // 주문 접수가 끝났고 그릇을 놓을 수 있는지 확인한다.
     bool CanReceiveDinner(
-        const AFoodPlateActor* IncomingPlate = nullptr) const;
+        const AServingDishActor* IncomingPlate = nullptr) const;
 
-    // 음식을 정리하고 빈 접시를 회수할 수 있게 한다.
+    // 손님이 사용한 그릇과 음식을 풀에 반환한다.
     void ClearDinnerPlate();
 
     UPROPERTY(Transient)
-    TObjectPtr<AFoodPlateActor> DinnerPlate;
+    TObjectPtr<AServingDishActor> DinnerPlate;
+
+    // 그릇이 재사용되어도 이전 손님이 반환하지 못하게 한다.
+    FGuid DinnerPlateLeaseId;
 
     bool bDinnerServed = false;
     bool bServingDinner = false;

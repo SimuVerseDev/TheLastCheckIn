@@ -6,6 +6,7 @@
 #include "FoodService/Placement/FoodPlacement.h"
 #include "FoodService/Placement/FoodSnapSlotComponent.h"
 #include "FoodService/Pool/FoodPoolSubsystem.h"
+#include "FoodService/Data/FoodDefinition.h"
 
 AFoodPlateActor::AFoodPlateActor()
 {
@@ -102,6 +103,25 @@ int32 AFoodPlateActor::GetFoodCount() const
 
 UFoodSnapSlotComponent* AFoodPlateActor::FindEmptySlot(const AFoodItemActor* Food) const
 {
+    if (!IsValid(Food))
+    {
+        return nullptr;
+    }
+
+    UFoodDefinition* Definition = Food->GetFoodDefinition();
+
+    if (!IsValid(Definition))
+    {
+        return nullptr;
+    }
+
+    // 허용 목록이 설정되어 있으면 등록된 음식만 받는다.
+    if (!AllowedFoods.IsEmpty() && !AllowedFoods.Contains(Definition))
+    {
+        return nullptr;
+    }
+
+    // 음식 상태가 맞고 비어 있는 슬롯을 찾는다.
     for (const TObjectPtr<UFoodSnapSlotComponent>& Slot : FoodSlots)
     {
         if (IsValid(Slot.Get()) && Slot->CanAccept(Food))
@@ -109,9 +129,9 @@ UFoodSnapSlotComponent* AFoodPlateActor::FindEmptySlot(const AFoodItemActor* Foo
             return Slot.Get();
         }
     }
+
     return nullptr;
 }
-
 bool AFoodPlateActor::CanInteractWhileCarrying_Implementation(AActor* Interactor) const
 {
     return CanInteract_Implementation(Interactor);
@@ -120,7 +140,6 @@ bool AFoodPlateActor::CanInteractWhileCarrying_Implementation(AActor* Interactor
 bool AFoodPlateActor::CanInteract_Implementation(AActor* Interactor) const
 {
     return !bGuestOwned
-        && !bDinnerServed
         && !IsCarried()
         && FindEmptySlot(FoodPlacement::GetHeldFood(Interactor)) != nullptr;
 }
@@ -180,74 +199,10 @@ void AFoodPlateActor::ClearFood()
     }
 }
 
-UFoodDefinition* AFoodPlateActor::GetServingFood() const
-{
-    // 석식에는 완성된 음식 하나가 담긴 접시만 제공한다.
-    if (bGuestOwned || bDinnerServed || GetFoodCount() != 1)
-    {
-        return nullptr;
-    }
-
-    const AFoodItemActor* Food = GetFood();
-
-    if (!IsValid(Food) || !Food->IsReadyToEat())
-    {
-        return nullptr;
-    }
-
-    UFoodDefinition* Definition = Food->GetFoodDefinition();
-
-    return IsValid(Definition) ? Definition : nullptr;
-}
-
-void AFoodPlateActor::SetDinnerServed(bool bServed)
-{
-    if (bDinnerServed == bServed)
-    {
-        return;
-    }
-
-    if (bServed)
-    {
-        bPickupAllowedBeforeDinner = bCanBePickedUp;
-        CollisionBeforeDinner = Mesh->GetCollisionEnabled();
-    }
-
-    bDinnerServed = bServed;
-
-    bCanBePickedUp = bServed
-        ? false
-        : bPickupAllowedBeforeDinner;
-
-    for (const TObjectPtr<UFoodSnapSlotComponent>& Slot : FoodSlots)
-    {
-        if (!IsValid(Slot.Get()))
-        {
-            continue;
-        }
-
-        Slot->bAllowPickup = !bServed;
-
-        AFoodItemActor* Food = Slot->GetFood();
-
-        if (IsValid(Food) && IsValid(Food->GetMesh()))
-        {
-            // 식사 중인 음식이 상호작용 대상으로 잡히지 않게 한다.
-            Food->GetMesh()->SetCollisionResponseToChannel(
-                ECC_Visibility,
-                bServed ? ECR_Ignore : ECR_Block);
-        }
-    }
-
-    Mesh->SetSimulatePhysics(false);
-    Mesh->SetCollisionEnabled(
-        bServed ? ECollisionEnabled::NoCollision : CollisionBeforeDinner);
-}
-
 void AFoodPlateActor::EndPlay(
     const EEndPlayReason::Type EndPlayReason)
 {
-    if (bGuestOwned || bDinnerServed)
+    if (bGuestOwned)
     {
         ClearFood();
     }
