@@ -5,7 +5,6 @@
 #include "ChaseDollSpawner.generated.h"
 
 class UHotelPhaseSubsystem;
-class AAIController;
 class AChaseDoll;
 class USoundBase;
 class UAudioComponent;
