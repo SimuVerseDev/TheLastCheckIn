@@ -264,7 +264,7 @@ void UHotelPhaseSubsystem::NotifyPlayerDied(APlayerController* PC)
 	
 	// 원복
 	GetWorld()->GetTimerManager().SetTimer(
-		RespawnTimer, this, &UHotelPhaseSubsystem::RestoreDayAfterDeath, 3.f, false);
+		RespawnTimer, this, &UHotelPhaseSubsystem::RestoreDayAfterDeath, 4,7.f, false);
 }
 
 void UHotelPhaseSubsystem::RestoreDayAfterDeath()
