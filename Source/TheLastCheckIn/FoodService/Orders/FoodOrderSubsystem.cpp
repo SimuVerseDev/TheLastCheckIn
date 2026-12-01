@@ -86,11 +86,56 @@ bool UFoodOrderSubsystem::TryAcceptOrder(
     return true;
 }
 
-void UFoodOrderSubsystem::CancelOrder(const FGuid& OrderId, EFoodOrderCancelReason Reason)
+bool UFoodOrderSubsystem::TryMarkServed(
+    const FGuid& OrderId,
+    AGuestCharacter* Guest,
+    const FGuid& StayId,
+    const FGuid& VisitId,
+    UFoodDefinition* ServedFood,
+    double CurrentSeconds,
+    FFoodOrderRecord& OutOrder)
+{
+    OutOrder = FFoodOrderRecord();
+
+    FFoodOrderRecord* Order = Orders.Find(OrderId);
+
+    if (!Order
+        || Order->State != EFoodOrderState::Accepted
+        || Order->Guest.Get() != Guest
+        || Order->StayId != StayId
+        || Order->VisitId != VisitId
+        || !IsCurrentCustomer(*Order)
+        || !IsValid(ServedFood)
+        || Order->Items.Num() != 1
+        || !IsValid(Order->Items[0].Food.Get()))
+    {
+        return false;
+    }
+
+    // 주문과 다른 음식도 제공은 완료하고 결과만 구분한다.
+    Order->ServeResult = Order->Items[0].Food.Get() == ServedFood
+        ? EFoodServeResult::Correct
+        : EFoodServeResult::WrongOrder;
+
+    Order->ServedFood = ServedFood;
+    Order->ServedAtSeconds = CurrentSeconds;
+    Order->State = EFoodOrderState::Served;
+
+    OutOrder = *Order;
+
+    // 접시 배치와 손님 상태 갱신이 끝난 뒤 호출자가 이벤트를 알린다.
+    return true;
+}
+
+void UFoodOrderSubsystem::CancelOrder(
+    const FGuid& OrderId,
+    EFoodOrderCancelReason Reason)
 {
     FFoodOrderRecord* Order = Orders.Find(OrderId);
 
-    if (!Order || Order->State == EFoodOrderState::Cancelled)
+    if (!Order
+        || (Order->State != EFoodOrderState::PendingAcceptance
+            && Order->State != EFoodOrderState::Accepted))
     {
         return;
     }
@@ -123,7 +168,8 @@ TArray<FFoodOrderRecord> UFoodOrderSubsystem::GetOpenOrders() const
     {
         const FFoodOrderRecord& Order = Pair.Value;
 
-        if (Order.State != EFoodOrderState::Cancelled
+        if ((Order.State == EFoodOrderState::PendingAcceptance
+                || Order.State == EFoodOrderState::Accepted)
             && IsCurrentCustomer(Order))
         {
             Result.Add(Order);
