@@ -107,6 +107,14 @@ void UTutorialQuestWidget::RefreshQuest()
 		Count = Tutorial->GetCheckedInTeamCount();
 		Goal = 5;
 		break;
+	case ETutorialStep::ServeDinner:
+		Index = 4;
+		Title = NSLOCTEXT("Tutorial", "TitleDinner", "식당 업무");
+		Desc = NSLOCTEXT("Tutorial", "DescDinner", "손님 3팀에게 음식을 만들어 제공하십시오.");
+		ListHeader = INVTEXT("DINNER SERVICE");
+		Count = Tutorial->GetServedDinnerTeamCount();
+		Goal = 3;
+		break;
 	case ETutorialStep::ReadBoardMemo:
 		Index = 4;
 		Title = NSLOCTEXT("Tutorial", "TitleMemo", "전달 사항");

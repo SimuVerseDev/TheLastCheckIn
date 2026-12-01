@@ -27,6 +27,9 @@ public:
     
     UFUNCTION(BlueprintCallable, Category="Memo|Notebook")
     void TurnPage(int32 Direction);
+    
+    UFUNCTION(BlueprintCallable, Category="Memo|Notebook")
+    void CloseNotebook();
 
 protected:
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
