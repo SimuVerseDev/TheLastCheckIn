@@ -4,6 +4,7 @@
 #include "Scare/ScareBase.h"
 #include "ChaseDollSpawner.generated.h"
 
+class APlayerController; 
 class UHotelPhaseSubsystem;
 class AChaseDoll;
 class USoundBase;
