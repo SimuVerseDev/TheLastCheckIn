@@ -8,6 +8,7 @@
 #include "NavigationSystem.h"
 #include "TimerManager.h"
 #include "Core/Time/GameClockSubsystem.h"
+#include "Core/GameFlow/HotelPhaseSubsystem.h"
 #include "Core/GameFlow/HotelPhaseSettings.h"
 
 void AChaseDollSpawner::BeginPlay()
@@ -20,6 +21,11 @@ void AChaseDollSpawner::BeginPlay()
 	if (UGameClockSubsystem* Clock = GetWorld()->GetSubsystem<UGameClockSubsystem>())
 	{
 		Clock->OnTimeAdvanced.AddDynamic(this, &AChaseDollSpawner::HandleTimeAdvanced);
+	}
+	Phase = GetWorld()->GetSubsystem<UHotelPhaseSubsystem>();
+	if (Phase)
+	{
+		Phase->OnPlayerDied.AddDynamic(this, &ThisClass::HandleDollCaught);
 	}
 }
 
@@ -110,6 +116,11 @@ void AChaseDollSpawner::DespawnDoll()
 	GetWorldTimerManager().SetTimer(BlackoutTimer, this, &AChaseDollSpawner::FinishDespawn, 0.3f, false);
 }
 
+void AChaseDollSpawner::HandleDollCaught(APlayerController* PC)
+{
+	FinishDespawn();
+}
+
 void AChaseDollSpawner::FinishDespawn()
 {
 	if (IsValid(SpawnedDoll))
@@ -125,6 +136,10 @@ void AChaseDollSpawner::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (UGameClockSubsystem* Clock = GetWorld()->GetSubsystem<UGameClockSubsystem>())
 	{
 		Clock->OnTimeAdvanced.RemoveDynamic(this, &AChaseDollSpawner::HandleTimeAdvanced);
+	}
+	if (Phase)
+	{
+		Phase->OnPlayerDied.RemoveAll(this);
 	}
 	if (IsValid(GiggleAudio))
 	{
