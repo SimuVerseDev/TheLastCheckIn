@@ -184,7 +184,7 @@ namespace
 TSharedRef<SWidget> UShopPlacementWidget::RebuildWidget()
 {
 	SetIsFocusable(false);
-	SetVisibility(ESlateVisibility::HitTestInvisible);
+	SetVisibility(ESlateVisibility::Collapsed);
 	if (!WidgetTree) WidgetTree = NewObject<UWidgetTree>(this);
 	auto* Root = WidgetTree->ConstructWidget<UCanvasPanel>();
 	WidgetTree->RootWidget = Root;
@@ -206,6 +206,8 @@ TSharedRef<SWidget> UShopPlacementWidget::RebuildWidget()
 void UShopPlacementWidget::SetStatus(const FText& Text)
 {
 	if (Status) Status->SetText(Text);
+	// 안내가 없으면 배경까지 숨기되, 배치 상태를 관리하는 위젯은 유지합니다.
+	SetVisibility(Text.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 }
 
 void UShopPlacementWidget::NativeDestruct()
@@ -676,12 +678,12 @@ void UShopPlacementComponent::UpdatePreview()
 	}
 	if (Controls && RelocatingProduct)
 		Controls->SetStatus(bValidPlacement
-			? NSLOCTEXT("Shop", "RelocateHelp", "좌클릭을 놓으면 배치   |   Q / E: 회전   |   Esc: 원래 자리로 복원\n누른 채 자유롭게 이동하고 시점을 돌릴 수 있습니다.")
-			: NSLOCTEXT("Shop", "RelocateBlocked", "배치 불가: 가까운 빈 바닥을 선택하세요.\n여기서 버튼을 놓거나 Esc를 누르면 원래 자리로 돌아갑니다."));
+			? FText::GetEmpty()
+			: NSLOCTEXT("Shop", "RelocateBlockedStatus", "배치 불가: 가까운 빈 바닥을 선택하세요."));
 	else if (Controls)
 		Controls->SetStatus(bValidPlacement
-			? NSLOCTEXT("Shop", "FreeLookPlaceHelp", "좌클릭: 배치 확정   |   Q / E: 회전   |   Esc: 취소 및 전액 환불\n평소처럼 이동하고 마우스로 시점을 돌려 배치할 위치를 선택하세요.")
-			: NSLOCTEXT("Shop", "FreeLookInvalidLocation", "배치 불가: 이동하거나 시점을 돌려 가까운 빈 바닥을 선택하세요.\nQ / E: 회전   |   Esc: 취소 및 전액 환불"));
+			? FText::GetEmpty()
+			: NSLOCTEXT("Shop", "FreeLookInvalidLocationStatus", "배치 불가: 이동하거나 시점을 돌려 가까운 빈 바닥을 선택하세요."));
 }
 
 void UShopPlacementComponent::RotatePreview(float Degrees)

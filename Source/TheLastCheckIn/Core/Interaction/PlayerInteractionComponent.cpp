@@ -2,6 +2,7 @@
 #include "Core/Interaction/InteractionExtension.h"
 #include "Core/Interaction/Interactable.h"
 #include "Housekeeping/Core/Carry/HKCarryComponent.h"
+#include "Components/InputComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputAction.h"
@@ -10,6 +11,8 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Memo/MemoNotebookActor.h"
+#include "InputCoreTypes.h"
 
 UPlayerInteractionComponent::UPlayerInteractionComponent()
 {
@@ -110,6 +113,13 @@ void UPlayerInteractionComponent::EnsureInputSetup(APlayerController* PC)
 	{
 		InteractionInput = NewObject<UEnhancedInputComponent>(GetOwner(), TEXT("HKInteractionInput"));
 		InteractionInput->RegisterComponent();
+		// EnhancedInput hides BindKey; explicitly use the base binding for this fixed key.
+		InteractionInput->UInputComponent::BindKey(
+			EKeys::RightMouseButton,
+			IE_Pressed,
+			this,
+			&UPlayerInteractionComponent::HandleNotebookClose
+		).bConsumeInput = false;
 		if (InteractAction)
 		{
 			InteractionInput->BindAction(InteractAction, ETriggerEvent::Started, this, &UPlayerInteractionComponent::HandleInteractStarted);
@@ -452,4 +462,28 @@ TArray<IInteractionExtension*> UPlayerInteractionComponent::GetExtensions() cons
 		}
 	}
 	return Extensions;
+}
+
+void UPlayerInteractionComponent::HandleNotebookClose()
+{
+	// 다른 물건을 사용하는 중에는 수첩을 닫지 않습니다.
+	if (GetActiveInteraction())
+	{
+		return;
+	}
+
+	AActor* Target = FocusedActor.Get();
+	if (IsFocusBlockedFor(Target))
+	{
+		return;
+	}
+
+	AMemoNotebookActor* Notebook =
+		Cast<AMemoNotebookActor>(Target);
+
+	if (Notebook &&
+		IInteractable::Execute_CanInteract(Notebook, GetOwner()))
+	{
+		Notebook->CloseNotebook();
+	}
 }
