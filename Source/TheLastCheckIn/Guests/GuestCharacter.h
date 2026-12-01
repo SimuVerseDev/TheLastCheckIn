@@ -87,6 +87,9 @@ public:
 	// 잔류 손님 상호작용
 	virtual bool CanInteract_Implementation(AActor* Interactor) const override;
 
+    virtual bool CanInteractWhileCarrying_Implementation(
+        AActor* Interactor) const override;
+
 	virtual FText GetInteractPrompt_Implementation(AActor* Interactor) const override;
 
 	virtual void Interact_Implementation(AActor* Interactor) override;

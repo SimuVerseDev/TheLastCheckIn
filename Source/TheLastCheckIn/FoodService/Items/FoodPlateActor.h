@@ -6,6 +6,7 @@
 
 class AFoodItemActor;
 class UFoodSnapSlotComponent;
+class UFoodDefinition;
 
 UCLASS()
 class THELASTCHECKIN_API AFoodPlateActor : public AHKPhysicsPickupActor
@@ -42,6 +43,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Food")
 	TObjectPtr<UFoodSnapSlotComponent> FoodSlot;
+	
+	// 이 접시에 담을 수 있는 음식. 비어 있으면 음식 종류를 제한하지 않는다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Food|Filter")
+	TArray<TObjectPtr<UFoodDefinition>> AllowedFoods;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Food")
 	TArray<TObjectPtr<UFoodSnapSlotComponent>> FoodSlots;
@@ -57,4 +62,5 @@ private:
 	UFoodSnapSlotComponent* FindEmptySlot(const AFoodItemActor* Food) const;
 
 	bool bGuestOwned = false;
+
 };

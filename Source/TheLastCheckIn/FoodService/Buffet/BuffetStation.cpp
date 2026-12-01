@@ -149,11 +149,23 @@ UFoodSnapSlotComponent* ABuffetStation::FindEmptySlot(
         return nullptr;
     }
 
-    // 한 트레이에는 같은 종류의 음식만 담는다.
-    UFoodDefinition* ExistingDefinition = GetFoodDefinition();
+    UFoodDefinition* IncomingDefinition = Food->GetFoodDefinition();
+    if (!IsValid(IncomingDefinition))
+    {
+        return nullptr;
+    }
 
+    // 허용 음식이 지정되어 있으면 해당 음식만 받는다.
+    if (AllowedFoodDefinition
+        && AllowedFoodDefinition.Get() != IncomingDefinition)
+    {
+        return nullptr;
+    }
+
+    // 이미 진열된 음식과 다른 종류는 섞지 않는다.
+    UFoodDefinition* ExistingDefinition = GetFoodDefinition();
     if (ExistingDefinition
-        && ExistingDefinition != Food->GetFoodDefinition())
+        && ExistingDefinition != IncomingDefinition)
     {
         return nullptr;
     }

@@ -9,6 +9,7 @@ class AFoodItemActor;
 class USceneComponent;
 class UStaticMeshComponent;
 class UFoodSnapSlotComponent;
+class UFoodDefinition;
 
 UCLASS()
 class THELASTCHECKIN_API ACookingStation
@@ -49,6 +50,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Food|Cooking")
 	TObjectPtr<UFoodSnapSlotComponent> CookingSlot;
+	
+	// 이 조리대에서 구울 수 있는 음식. 비어 있으면 음식 종류를 제한하지 않는다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Food|Cooking")
+	TArray<TObjectPtr<UFoodDefinition>> AllowedFoods;
 
 private:
 	UFUNCTION()
