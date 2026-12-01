@@ -6,6 +6,7 @@
 
 class USoundBase;
 class ULevelSequence;
+class UHotelPhaseSubsystem;
 
 UENUM(BlueprintType)
 enum class EChaseDollState : uint8
@@ -96,6 +97,9 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "ChaseDoll|Catch")
 	TObjectPtr<ULevelSequence> CatchSequence;
 private:
+	UPROPERTY() 
+	TObjectPtr<UHotelPhaseSubsystem> Phase;
+	
 	UFUNCTION()
 	void HandleCatchSequenceFinished();
 	void PlayCatchSequence();

@@ -2,6 +2,7 @@
 #include "Core/GameFlow/HotelPhaseSettings.h"
 #include "Core/Time/GameClockSubsystem.h"
 #include "Core/Time/GameTimeMath.h"
+#include "GameFramework/Character.h"
 #include "Engine/World.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogHotelPhase, Log, All);
@@ -232,4 +233,21 @@ EDaySlot UHotelPhaseSubsystem::EvaluateDaySlot(int32 Hour) const
 	}
 
 	return EDaySlot::Evening;
+}
+
+/*
+Die -> Respawn
+*/
+void UHotelPhaseSubsystem::NotifyPlayerDied(APlayerController* PC)
+{
+	if (bIsDead)
+	{
+		return;
+	}
+	bIsDead = true;
+
+	// 플레이어 정지
+	
+	// 6:00 원복
+	OnPlayerDied.Broadcast(PC);
 }

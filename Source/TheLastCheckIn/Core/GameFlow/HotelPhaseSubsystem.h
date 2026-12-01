@@ -5,7 +5,9 @@
 #include "HotelPhaseSubsystem.generated.h"
 
 class UGameClockSubsystem;
+class APlayerController;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPlayerDied, APlayerController*, Player);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
 	FHotelPhaseChanged,
 	EHotelPhase, OldPhase,
@@ -72,6 +74,17 @@ public:
 	FHotelDayEvent OnDayStarted;
 	UPROPERTY(BlueprintAssignable, Category = "Game|Phase")
 	FHotelDayEvent OnRunCompleted;
+	
+	/*
+	Die -> Respawn
+	*/
+	UPROPERTY(BlueprintAssignable, Category = "ChaseDoll")
+	FOnPlayerDied OnPlayerDied;
+	
+	bool bIsDead = false;
+	
+	UFUNCTION()
+	void NotifyPlayerDied(APlayerController* PC);
 	
 private:
 	UPROPERTY()
