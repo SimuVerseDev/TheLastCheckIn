@@ -4,6 +4,8 @@
 #include "Scare/ScareBase.h"
 #include "ChaseDollSpawner.generated.h"
 
+class APlayerController; 
+class UHotelPhaseSubsystem;
 class AChaseDoll;
 class USoundBase;
 class UAudioComponent;
@@ -20,6 +22,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "ChaseDoll")
 	void DespawnDoll();
+	
+	UFUNCTION() 
+	void HandleDollCaught(APlayerController* PC);
 
 protected:
 	virtual void BeginPlay() override;
@@ -44,6 +49,9 @@ protected:
 	float TestTriggerDelay = 0.f;
 
 private:
+	UPROPERTY() 
+	TObjectPtr<UHotelPhaseSubsystem> Phase;
+	
 	UFUNCTION()
 	void HandleTimeAdvanced(double PreviousSeconds, double CurrentSeconds);
 

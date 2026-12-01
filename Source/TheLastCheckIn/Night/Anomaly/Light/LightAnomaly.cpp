@@ -5,6 +5,7 @@
 
 #include "Core/Time/GameClockSubsystem.h"
 #include "Core/Time/GameTimeMath.h"
+#include "Core/GameFlow/HotelPhaseSubsystem.h"
 #include "TheLastCheckIn.h"
 #include "Night/Anomaly/AnomalyManagerSubsystem.h"
 #include "Phone/HotelPhoneActor.h"
@@ -59,6 +60,11 @@ void ALightAnomaly::BeginPlay()
 			this, &ALightAnomaly::HandleTimeAdvanced);
 	}
 
+	if (UHotelPhaseSubsystem* Phase = GetWorld()->GetSubsystem<UHotelPhaseSubsystem>())
+	{
+		Phase->OnPlayerDied.AddUniqueDynamic(this, &ALightAnomaly::HandlePlayerDied);
+	}
+
 	// Phone은 부모 AnomalyBase에서 지정하거나 자동으로 찾습니다.
 	if (IsValid(Phone))
 	{
@@ -83,6 +89,11 @@ void ALightAnomaly::EndPlay(
 	{
 		Clock->OnTimeAdvanced.RemoveDynamic(
 			this, &ALightAnomaly::HandleTimeAdvanced);
+	}
+
+	if (UHotelPhaseSubsystem* Phase = GetWorld()->GetSubsystem<UHotelPhaseSubsystem>())
+	{
+		Phase->OnPlayerDied.RemoveAll(this);
 	}
 
 	bComplaintPending = false;
@@ -293,6 +304,19 @@ bool ALightAnomaly::Fail()
 	// 자동 복원은 플레이어의 조기 해결로 취급하지 않습니다.
 	// 남아 있는 전화 예약은 그대로 유지합니다.
 	return true;
+}
+
+void ALightAnomaly::HandlePlayerDied(APlayerController* PC)
+{
+	bComplaintPending = false;
+	ComplaintDueSeconds = 0.0;
+
+	if (IsValid(Phone))
+	{
+		Phone->StopRingingFor(this);
+	}
+
+	SetLightingMode(EHotelLightMode::Normal);
 }
 
 void ALightAnomaly::HandleTimeAdvanced(

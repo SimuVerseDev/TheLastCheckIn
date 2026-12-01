@@ -5,6 +5,7 @@
 
 class UBoxComponent;
 class ULightComponent;
+class APlayerController;
 
 UCLASS(Abstract, Blueprintable)
 class THELASTCHECKIN_API AScareBase : public AActor
@@ -41,6 +42,8 @@ public:
 	void SetAreaLightsOn(bool bOn);
 	
 protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	UPROPERTY(EditAnywhere, Category = "Scare|Look")
 	bool bWaitForLook = false;
@@ -65,6 +68,9 @@ protected:
 	TObjectPtr<UBoxComponent> LightArea;
 	
 private:
+	UFUNCTION()
+	void HandleScarePlayerDied(APlayerController* PC);
+
 	void CheckLook();
 	void Disarm();
 	void CollectAreaLights();

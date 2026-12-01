@@ -11,6 +11,7 @@ class AAnomalyBase;
 class UGameClockSubsystem;
 class UHotelPhaseSubsystem;
 class UDailySettlementSubsystem;
+class APlayerController;
 
 UCLASS()
 class THELASTCHECKIN_API UAnomalyManagerSubsystem : public UWorldSubsystem
@@ -36,6 +37,7 @@ private:
 	UFUNCTION() void HandleAnomalyStateChanged(AAnomalyBase* Anomaly, EAnomalyState OldState, EAnomalyState NewState);
 	UFUNCTION() void HandleTimeAdvanced(double PreviousSeconds, double CurrentSeconds);
 	UFUNCTION() void HandlePhaseChanged(EHotelPhase OldPhase, EHotelPhase NewPhase);
+	UFUNCTION() void HandlePlayerDied(APlayerController* PC);
 	void RecordResult(const AAnomalyBase* Anomaly);
 	void FailRunningAnomalies();
 	

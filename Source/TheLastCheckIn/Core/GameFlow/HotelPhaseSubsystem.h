@@ -1,11 +1,14 @@
 ﻿#pragma once
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "Engine/TimerHandle.h"
 #include "Core/GameFlow/Enums/HotelPhaseTypes.h"
 #include "HotelPhaseSubsystem.generated.h"
 
 class UGameClockSubsystem;
+class APlayerController;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPlayerDied, APlayerController*, Player);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
 	FHotelPhaseChanged,
 	EHotelPhase, OldPhase,
@@ -73,6 +76,15 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Game|Phase")
 	FHotelDayEvent OnRunCompleted;
 	
+	/*
+	Die -> Respawn
+	*/
+	UPROPERTY(BlueprintAssignable, Category = "Game|Phase")
+	FOnPlayerDied OnPlayerDied;
+
+	UFUNCTION()
+	void NotifyPlayerDied(APlayerController* PC);
+	
 private:
 	UPROPERTY()
 	TObjectPtr<UGameClockSubsystem> Clock;
@@ -93,4 +105,11 @@ private:
 	
 	bool bRunActive = false;
 	bool bEnteringSettlement = false;
+
+	/*
+	Die -> Respawn
+	*/
+	bool bIsDead = false;
+	FTimerHandle RespawnTimer;
+	void RestoreDayAfterDeath();
 };

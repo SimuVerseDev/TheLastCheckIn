@@ -10,6 +10,7 @@ class UCameraComponent;
 class UAudioComponent;
 class USoundBase;
 class UPhoneSubtitleWidget;
+class APlayerController;
 
 // LightAnomaly 등 C++ 클래스에서 구독할 알림입니다.
 DECLARE_MULTICAST_DELEGATE_OneParam(
@@ -91,6 +92,8 @@ public:
 		AActor* Interactor) override;
 
 protected:
+	virtual void BeginPlay() override;
+
 	virtual void EndPlay(
 		const EEndPlayReason::Type EndPlayReason) override;
 
@@ -115,6 +118,9 @@ protected:
 	float CameraBlendTime = 0.5f;
 
 private:
+	UFUNCTION()
+	void HandlePlayerDied(APlayerController* PC);
+
 	void TryStartNextCall();
 	void StopCurrentRing();
 	void EndCall();

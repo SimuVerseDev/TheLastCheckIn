@@ -38,6 +38,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Night|Anomaly")
 	virtual bool Resolve();
 
+	bool CancelForRestore();
+
 	UFUNCTION(BlueprintPure, Category="Night|Anomaly")
 	EAnomalyState GetState() const { return State; }
 	UFUNCTION(BlueprintPure, Category="Night|Anomaly")

@@ -6,6 +6,7 @@
 #include "Camera/CameraComponent.h"
 #include "Core/Time/GameClockSubsystem.h"
 #include "Core/Time/GameTimeMath.h"
+#include "Core/GameFlow/HotelPhaseSubsystem.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Sound/SoundBase.h"
@@ -201,6 +202,10 @@ void AStoryRadio::BeginPlay()
 			const double Now = Clock->GetTotalGameSeconds();
 			HandleTimeAdvanced(Now, Now);
 		}
+		if (UHotelPhaseSubsystem* Phase = World->GetSubsystem<UHotelPhaseSubsystem>())
+		{
+			Phase->OnPlayerDied.AddUniqueDynamic(this, &AStoryRadio::HandlePlayerDied);
+		}
 	}
 }
 
@@ -218,8 +223,33 @@ void AStoryRadio::EndPlay(const EEndPlayReason::Type EndPlayReason)
 			Clock->OnTimeAdvanced.RemoveDynamic(
 				this, &AStoryRadio::HandleTimeAdvanced);
 		}
+		if (UHotelPhaseSubsystem* Phase = World->GetSubsystem<UHotelPhaseSubsystem>())
+		{
+			Phase->OnPlayerDied.RemoveAll(this);
+		}
 	}
 	Super::EndPlay(EndPlayReason);
+}
+
+void AStoryRadio::HandlePlayerDied(APlayerController* PC)
+{
+	GetWorldTimerManager().ClearTimer(ListenTimer);
+	RadioAudio->Stop();
+	HideSubtitle();
+
+	if (APlayerController* Listener = ListenerPC.Get())
+	{
+		if (APawn* Pawn = Listener->GetPawn())
+		{
+			Listener->SetViewTargetWithBlend(Pawn, 0.f);
+		}
+		Listener->SetIgnoreMoveInput(false);
+		Listener->SetIgnoreLookInput(false);
+	}
+	ListenerPC.Reset();
+
+	StaticEndSeconds = 0.0;
+	SetState(EStoryRadioState::Off);
 }
 
 void AStoryRadio::HandleTimeAdvanced(double PreviousSeconds, double CurrentSeconds)

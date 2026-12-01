@@ -6,6 +6,8 @@
 
 class USoundBase;
 class ULevelSequence;
+class ULevelSequencePlayer;
+class UHotelPhaseSubsystem;
 
 UENUM(BlueprintType)
 enum class EChaseDollState : uint8
@@ -96,6 +98,13 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "ChaseDoll|Catch")
 	TObjectPtr<ULevelSequence> CatchSequence;
 private:
+	UPROPERTY() 
+	TObjectPtr<UHotelPhaseSubsystem> Phase;
+
+	// bPauseAtEnd로 멈춰 있는 포획 시퀀스. 사망 처리 때 Stop()으로 카메라·플레이어 숨김 복구
+	UPROPERTY()
+	TObjectPtr<ULevelSequencePlayer> CatchSequencePlayer;
+	
 	UFUNCTION()
 	void HandleCatchSequenceFinished();
 	void PlayCatchSequence();

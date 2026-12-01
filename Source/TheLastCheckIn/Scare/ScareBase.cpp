@@ -5,6 +5,7 @@
 #include "TimerManager.h"
 #include "Components/BoxComponent.h"
 #include "Components/LightComponent.h"
+#include "Core/GameFlow/HotelPhaseSubsystem.h"
 
 AScareBase::AScareBase()
 {
@@ -19,6 +20,36 @@ AScareBase::AScareBase()
 	LightArea->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	LightArea->SetHiddenInGame(true);
 	LightArea->SetCanEverAffectNavigation(false);
+}
+
+void AScareBase::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (UHotelPhaseSubsystem* Phase = GetWorld()->GetSubsystem<UHotelPhaseSubsystem>())
+	{
+		Phase->OnPlayerDied.AddUniqueDynamic(this, &AScareBase::HandleScarePlayerDied);
+	}
+}
+
+void AScareBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UHotelPhaseSubsystem* Phase = GetWorld()->GetSubsystem<UHotelPhaseSubsystem>())
+	{
+		Phase->OnPlayerDied.RemoveDynamic(this, &AScareBase::HandleScarePlayerDied);
+	}
+	GetWorldTimerManager().ClearTimer(LookTimer);
+	Super::EndPlay(EndPlayReason);
+}
+
+void AScareBase::HandleScarePlayerDied(APlayerController* PC)
+{
+	Disarm();
+
+	if (bAreaLightsCollected)
+	{
+		SetAreaLightsOn(true);
+	}
 }
 
 void AScareBase::Trigger()

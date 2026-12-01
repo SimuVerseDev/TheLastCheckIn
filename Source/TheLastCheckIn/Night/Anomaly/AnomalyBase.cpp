@@ -73,6 +73,12 @@ bool AAnomalyBase::Resolve()
 	return true;
 }
 
+bool AAnomalyBase::CancelForRestore()
+{
+	ClearComplaint();
+	return Fail();
+}
+
 void AAnomalyBase::BeginPlay()
 {
 	Super::BeginPlay();

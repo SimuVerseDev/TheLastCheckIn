@@ -10,6 +10,7 @@ class USceneComponent;
 class UStaticMeshComponent;
 class UFoodSnapSlotComponent;
 class UFoodDefinition;
+class APlayerController;
 
 UCLASS()
 class THELASTCHECKIN_API ACookingStation
@@ -58,6 +59,9 @@ protected:
 private:
 	UFUNCTION()
 	void HandleTimeAdvanced(double PreviousSeconds, double CurrentSeconds);
+
+	UFUNCTION()
+	void HandlePlayerDied(APlayerController* PC);
 
 	void CancelCurrentCooking();
 
