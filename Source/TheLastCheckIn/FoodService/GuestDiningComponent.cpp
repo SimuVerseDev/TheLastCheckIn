@@ -28,6 +28,17 @@
 #include "Guests/Party/GuestParty.h"
 #include "NavigationSystem.h"
 #include "Rooms/RoomActor.h"
+#include "Tutorial/TutorialSubsystem.h"
+
+namespace
+{
+    bool IsTutorialDinnerPending(const UWorld* World)
+    {
+        const UTutorialSubsystem* Tutorial = World ? World->GetSubsystem<UTutorialSubsystem>() : nullptr;
+        return Tutorial && Tutorial->IsTutorialActive()
+            && Tutorial->GetCurrentStep() == ETutorialStep::ServeDinner;
+    }
+}
 
 UGuestDiningComponent::UGuestDiningComponent()
 {
@@ -626,7 +637,9 @@ void UGuestDiningComponent::AdvanceDining(double CurrentSeconds, bool bBreakfast
             return;
         }
         
-        if (CurrentSeconds >= WaitUntilSeconds)
+        const bool bTutorialWaiting = MealType == EGuestMealType::Dinner
+            && !bDinnerServed && IsTutorialDinnerPending(GetWorld());
+        if (!bTutorialWaiting && CurrentSeconds >= WaitUntilSeconds)
         {
             
             if (MealType == EGuestMealType::Dinner && !bDinnerServed)
@@ -1400,7 +1413,7 @@ bool UGuestDiningComponent::GetWaitingDinnerOrder(
     OutCurrentSeconds = Clock->GetTotalGameSeconds();
     const double CheckoutTime = Party->GetCheckoutTime();
 
-    if (OutCurrentSeconds >= WaitUntilSeconds
+    if ((!IsTutorialDinnerPending(GetWorld()) && OutCurrentSeconds >= WaitUntilSeconds)
         || (CheckoutTime >= 0.0 && OutCurrentSeconds >= CheckoutTime))
     {
         return false;
@@ -1715,6 +1728,12 @@ bool UGuestDiningComponent::TryServeDinner(AActor* Interactor)
         CurrentSeconds + FMath::Max(0.1f, DinnerEatGameMinutes) * 60.0;
 
     Plate->SetDinnerServed(true);
+
+    if (UTutorialSubsystem* Tutorial =
+        GetWorld()->GetSubsystem<UTutorialSubsystem>())
+    {
+        Tutorial->NotifyDinnerServed(ServedOrder);
+    }
 
     // 접시와 손님 상태가 준비된 뒤 제공 결과를 전달한다.
     OnDinnerServed.Broadcast(ServedOrder);

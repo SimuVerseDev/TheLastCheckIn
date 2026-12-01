@@ -96,4 +96,6 @@ private:
 	float HoldDuration = 0.0f;
 	
 	FString LastPrompt;
+	void HandleNotebookClose();
+	
 };

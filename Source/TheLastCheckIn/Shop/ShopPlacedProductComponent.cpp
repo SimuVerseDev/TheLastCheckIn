@@ -2,6 +2,7 @@
 #include "Components/PrimitiveComponent.h"
 #include "GameFramework/Actor.h"
 #include "Housekeeping/Core/Carry/HKPhysicsPickupActor.h"
+#include "Night/Anomaly/Knock/HorseshoeActor.h"
 
 void UShopPlacedProductComponent::InitializeProduct(FName InProductId, UStaticMesh* InPreviewMesh)
 {
@@ -12,6 +13,11 @@ void UShopPlacedProductComponent::InitializeProduct(FName InProductId, UStaticMe
 bool UShopPlacedProductComponent::CanRelocate() const
 {
 	const AActor* Actor = GetOwner();
+	// 말발굽은 기존 물리 잡기와 놓기를 통해 문에 설치합니다.
+	if (IsValid(Actor) && Actor->IsA<AHorseshoeActor>())
+	{
+		return false;
+	}
 	if (bRelocating || !IsValid(Actor) || Actor->IsActorBeingDestroyed() || !PreviewMesh ||
 		!Actor->GetRootComponent() || Actor->IsHidden() || Actor->GetAttachParentActor() || Actor->GetOwner()) return false;
 	if (const auto* Pickup = Cast<AHKPhysicsPickupActor>(Actor)) if (Pickup->IsCarried()) return false;

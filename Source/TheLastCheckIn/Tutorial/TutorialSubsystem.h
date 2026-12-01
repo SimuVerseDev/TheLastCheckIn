@@ -9,6 +9,7 @@ class AHKRoomVolume;
 class ARoomActor;
 class ACCTVMonitor;
 class UGameClockSubsystem;
+struct FFoodOrderRecord;
 
 UENUM(BlueprintType)
 enum class ETutorialStep : uint8
@@ -21,7 +22,8 @@ enum class ETutorialStep : uint8
 	ReadBoardMemo,
 	ViewCCTV,
 	Sleep, // Reserved for existing Blueprint enum values; no longer a quest requirement.
-	Completed
+	Completed,
+	ServeDinner
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FTutorialStepChanged,
@@ -75,6 +77,11 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Tutorial")
 	FTutorialStepChanged OnStepChanged;
 
+	void NotifyNotebookRead();
+	void NotifyDinnerServed(const FFoodOrderRecord& Order);
+	UFUNCTION(BlueprintPure, Category="Tutorial")
+	int32 GetServedDinnerTeamCount() const { return ServedDinnerStays.Num(); }
+
 private:
 	UFUNCTION()
 	void HandleDayStarted(int32 Day);
@@ -103,6 +110,7 @@ private:
 	TArray<TWeakObjectPtr<ARoomActor>> ObservedRooms;
 	TSet<int32> CleanedRooms;
 	TSet<FGuid> CheckedInStays;
+	TSet<FGuid> ServedDinnerStays;
 	bool bRoom205Purchased = false;
 	bool bHasViewedCCTV = false;
 };
