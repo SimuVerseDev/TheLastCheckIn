@@ -74,6 +74,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "Guests|Dining")
     bool GetDinnerOrder(FFoodOrderRecord& OutOrder) const;
 
+    // 현재 접수된 주문의 좌석, 메뉴, 남은 게임 시간을 조회한다.
+    bool GetDinnerOrderUIData(const FGuid& ExpectedOrderId, FDinnerOrderUIData& OutData) const;
+
     UFUNCTION(BlueprintPure, Category = "Guests|Dining")
     bool CanServeDinner(AActor* Interactor) const;
 

@@ -6,6 +6,28 @@
 class AGuestCharacter;
 class UFoodDefinition;
 
+// 배치된 테이블을 기준으로 구분한 좌석 방향.
+UENUM(BlueprintType)
+enum class EDiningSeatSide : uint8
+{
+    Unassigned UMETA(DisplayName = "미지정"),
+    Left UMETA(DisplayName = "L"),
+    Right UMETA(DisplayName = "R")
+};
+
+// 접수된 석식 주문을 UI에 표시하는 데 필요한 현재 상태.
+struct FDinnerOrderUIData
+{
+    FGuid OrderId;
+    int32 TableNumber = 0;
+    EDiningSeatSide SeatSide = EDiningSeatSide::Unassigned;
+    FText MenuName;
+    double RemainingGameSeconds = 0.0;
+
+    // 튜토리얼에서 대기 시간 제한을 적용하지 않는 상태.
+    bool bWaitTimePaused = false;
+};
+
 UENUM(BlueprintType)
 enum class EGuestMealType : uint8
 {
