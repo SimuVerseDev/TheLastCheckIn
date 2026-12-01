@@ -418,6 +418,8 @@ void AGuestScheduleManager::HandlePlayerDied(APlayerController* PC)
     ArrivalDayIndex = -1;
     NextPartySize = 0;
     DinnerPlans.Reset();
+    DinnerStartedStays.Reset();
+    DinnerStartedDay = 0;
     DinnerPlanDay = -1;
     NextDinnerDepartureSeconds = 0.0;
 }
