@@ -4,6 +4,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/Time/GameClockSubsystem.h"
 #include "Core/Time/GameTimeMath.h"
+#include "Core/GameFlow/HotelPhaseSubsystem.h"
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
 #include "FoodService/Data/FoodDefinition.h"
@@ -39,6 +40,17 @@ void ACookingStation::BeginPlay()
     {
         Clock->OnTimeAdvanced.AddUniqueDynamic(this, &ACookingStation::HandleTimeAdvanced);
     }
+
+    if (UHotelPhaseSubsystem* Phase =
+        GetWorld()->GetSubsystem<UHotelPhaseSubsystem>())
+    {
+        Phase->OnPlayerDied.AddUniqueDynamic(this, &ACookingStation::HandlePlayerDied);
+    }
+}
+
+void ACookingStation::HandlePlayerDied(APlayerController* PC)
+{
+    CancelCurrentCooking();
 }
 
 void ACookingStation::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -48,6 +60,12 @@ void ACookingStation::EndPlay(const EEndPlayReason::Type EndPlayReason)
         if (UGameClockSubsystem* Clock = World->GetSubsystem<UGameClockSubsystem>())
         {
             Clock->OnTimeAdvanced.RemoveDynamic(this, &ACookingStation::HandleTimeAdvanced);
+        }
+
+        if (UHotelPhaseSubsystem* Phase =
+            World->GetSubsystem<UHotelPhaseSubsystem>())
+        {
+            Phase->OnPlayerDied.RemoveAll(this);
         }
     }
 

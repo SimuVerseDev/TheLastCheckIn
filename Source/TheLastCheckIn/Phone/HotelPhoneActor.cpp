@@ -1,6 +1,7 @@
 ﻿#include "Phone/HotelPhoneActor.h"
 
 #include "Core/UI/UILayers.h"
+#include "Core/GameFlow/HotelPhaseSubsystem.h"
 #include "Phone/UI/PhoneSubtitleWidget.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
@@ -326,9 +327,37 @@ void AHotelPhoneActor::EndCall()
 	TryStartNextCall();
 }
 
+void AHotelPhoneActor::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (UHotelPhaseSubsystem* Phase = GetWorld()->GetSubsystem<UHotelPhaseSubsystem>())
+	{
+		Phase->OnPlayerDied.AddUniqueDynamic(this, &AHotelPhoneActor::HandlePlayerDied);
+	}
+}
+
+void AHotelPhoneActor::HandlePlayerDied(APlayerController* PC)
+{
+	TGuardValue<bool> Guard(bEndingPlay, true);
+
+	PendingCalls.Reset();
+	GetWorldTimerManager().ClearTimer(CallTimer);
+
+	StopCurrentRing();
+	EndCall();
+
+	CurrentCall = FHotelPhoneCallRequest();
+}
+
 void AHotelPhoneActor::EndPlay(
 	const EEndPlayReason::Type EndPlayReason)
 {
+	if (UHotelPhaseSubsystem* Phase = GetWorld()->GetSubsystem<UHotelPhaseSubsystem>())
+	{
+		Phase->OnPlayerDied.RemoveAll(this);
+	}
+
 	// 종료 중에는 다음 전화가 시작되지 않도록 먼저 설정합니다.
 	bEndingPlay = true;
 

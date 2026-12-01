@@ -8,6 +8,7 @@
 
 class UGameClockSubsystem;
 class UAnomalyLightComponent;
+class APlayerController;
 
 // 조명에 적용할 상태
 UENUM(BlueprintType)
@@ -99,6 +100,9 @@ protected:
 private:
 	UFUNCTION()
 	void HandleTimeAdvanced(double PreviousSeconds, double CurrentSeconds);
+
+	UFUNCTION()
+	void HandlePlayerDied(APlayerController* PC);
 
 	void SetLightingMode(EHotelLightMode NewMode);
 	void ConnectRectLights();

@@ -58,6 +58,9 @@ protected:
 
 	void SetState(EStoryRadioState NewState);
 
+	UFUNCTION()
+	void HandlePlayerDied(APlayerController* PC);
+
 	double WindowStartSeconds = 0.0;
 	double WindowEndSeconds = 0.0;
 	
