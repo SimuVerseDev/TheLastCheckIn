@@ -23,6 +23,7 @@ void UAnomalyManagerSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Clock->OnTimeAdvanced.AddDynamic(this, &ThisClass::HandleTimeAdvanced);
 	Phase->OnPhaseChanged.AddDynamic(this, &ThisClass::HandlePhaseChanged);
 	Phase->OnDayStarted.AddDynamic(this, &ThisClass::HandleDayStarted);
+	Phase->OnPlayerDied.AddDynamic(this, &ThisClass::HandlePlayerDied);
 }
 
 void UAnomalyManagerSubsystem::OnWorldBeginPlay(UWorld& InWorld)
@@ -43,6 +44,7 @@ void UAnomalyManagerSubsystem::Deinitialize()
 	if (Phase)
 	{
 		Phase->OnPhaseChanged.RemoveAll(this);
+		Phase->OnPlayerDied.RemoveAll(this);
 	}
 	for (const TWeakObjectPtr<AAnomalyBase>& Weak : Anomalies)
 	{
@@ -196,6 +198,15 @@ void UAnomalyManagerSubsystem::FailRunningAnomalies()
 	{
 		Anomaly->Fail();
 	}
+}
+
+void UAnomalyManagerSubsystem::HandlePlayerDied(APlayerController* PC)
+{
+	for (AAnomalyBase* Anomaly : GetRunningAnomalies())
+	{
+		Anomaly->CancelForRestore();
+	}
+	PlannedEvents.Reset();
 }
 
 void UAnomalyManagerSubsystem::HandleDayStarted(int32 Day)
