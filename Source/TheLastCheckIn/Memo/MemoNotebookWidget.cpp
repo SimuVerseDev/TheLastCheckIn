@@ -126,7 +126,7 @@ TSharedRef<SWidget> UMemoNotebookWidget::RebuildWidget()
             MakePage(FAnchors(0.51f, 0.07f, 0.83f, 0.89f));
 
         // 제목은 왼쪽 페이지 위에 표시
-        TXT_Title = MakeText(TEXT("TXT_Title"), KoreanFont, 36);
+        TXT_Title = MakeText(TEXT("TXT_Title"), KoreanFont, 45);
 
         Place(LeftPage, TXT_Title,
             FAnchors(0, 0, 1, 0), FMargin(0, 0, 0, 56));
@@ -139,7 +139,7 @@ TSharedRef<SWidget> UMemoNotebookWidget::RebuildWidget()
         Place(LeftPage, Scroll_Body,
             FAnchors(0, 0, 1, 1), FMargin(0, 64, 0, 40));
 
-        TXT_Body = MakeText(TEXT("TXT_Body"), KoreanFont, 34);
+        TXT_Body = MakeText(TEXT("TXT_Body"), KoreanFont, 40);
         Scroll_Body->AddChild(TXT_Body);
 
         // 오른쪽 본문
@@ -150,7 +150,7 @@ TSharedRef<SWidget> UMemoNotebookWidget::RebuildWidget()
             FAnchors(0, 0, 1, 1), FMargin(0, 64, 0, 40));
 
         RightBodyText =
-            MakeText(TEXT("RightBodyText"), KoreanFont, 34);
+            MakeText(TEXT("RightBodyText"), KoreanFont, 40);
 
         RightScroll->AddChild(RightBodyText);
 

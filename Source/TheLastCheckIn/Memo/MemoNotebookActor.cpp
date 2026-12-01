@@ -6,6 +6,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Tutorial/TutorialSubsystem.h"
 
 AMemoNotebookActor::AMemoNotebookActor()
 {
@@ -113,6 +114,12 @@ void AMemoNotebookActor::Tick(float DeltaSeconds)
     }
     bContentShown = true;
     ConfirmRead();
+
+    if (UTutorialSubsystem* Tutorial =
+        GetWorld()->GetSubsystem<UTutorialSubsystem>())
+    {
+        Tutorial->NotifyNotebookRead();
+    }
 }
 
 void AMemoNotebookActor::CloseReader()

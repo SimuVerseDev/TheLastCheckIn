@@ -189,6 +189,10 @@ private:
     // 투숙 번호별 당일 석식 일정.
     TMap<FGuid, FGuestDinnerPlan> DinnerPlans;
     int64 DinnerPlanDay = -1;
+
+    // 1일차에는 팀당 대표 한 명만 방문합니다. 자정이 아닌 영업일 기준입니다.
+    TSet<FGuid> DinnerStartedStays;
+    int32 DinnerStartedDay = 0;
     
     // 다음 일행이 석식에 출발할 수 있는 게임 시각.
     double NextDinnerDepartureSeconds = 0.0;
