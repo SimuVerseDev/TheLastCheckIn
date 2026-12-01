@@ -6,6 +6,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Tutorial/TutorialSubsystem.h"
 
 AMemoNotebookActor::AMemoNotebookActor()
 {
@@ -113,6 +114,12 @@ void AMemoNotebookActor::Tick(float DeltaSeconds)
     }
     bContentShown = true;
     ConfirmRead();
+
+    if (UTutorialSubsystem* Tutorial =
+        GetWorld()->GetSubsystem<UTutorialSubsystem>())
+    {
+        Tutorial->NotifyNotebookRead();
+    }
 }
 
 void AMemoNotebookActor::CloseReader()
@@ -149,29 +156,38 @@ bool AMemoNotebookActor::DisplayPage(int32 PageIndex)
         return false;
     }
 
-    const int32 PageCount = Data.Pages.IsEmpty()
-        ? 1 : Data.Pages.Num();
+    const int32 PageCount =
+        Data.Pages.IsEmpty() ? 1 : Data.Pages.Num();
 
-    const int32 NewIndex =
-        FMath::Clamp(PageIndex, 0, PageCount - 1);
+    // 왼쪽 페이지 인덱스는 0, 2, 4, 6... 입니다.
+    const int32 LastLeftIndex = ((PageCount - 1) / 2) * 2;
+    const int32 ClampedIndex =
+        FMath::Clamp(PageIndex, 0, LastLeftIndex);
+    const int32 LeftIndex = (ClampedIndex / 2) * 2;
 
-    const FText& PageBody = Data.Pages.IsEmpty()
-        ? Data.Body : Data.Pages[NewIndex];
+    const FText LeftBody = Data.Pages.IsEmpty()
+        ? Data.Body
+        : Data.Pages[LeftIndex];
 
-    // 예: 야간 근무 수첩  (1 / 8)
-    const FText PageTitle = FText::Format(
-        NSLOCTEXT("MemoNotebook", "PageTitle",
-            "{0}  ({1} / {2})"),
+    const bool bHasRightPage =
+        !Data.Pages.IsEmpty() &&
+        Data.Pages.IsValidIndex(LeftIndex + 1);
+
+    const FText RightBody = bHasRightPage
+        ? Data.Pages[LeftIndex + 1]
+        : FText::GetEmpty();
+
+    if (!ReadingWidget->DisplaySpread(
         Data.Title,
-        FText::AsNumber(NewIndex + 1),
-        FText::AsNumber(PageCount));
-
-    if (!ReadingWidget->DisplayMemo(PageTitle, PageBody))
+        LeftBody,
+        RightBody,
+        LeftIndex + 1,
+        bHasRightPage))
     {
         return false;
     }
 
-    CurrentPageIndex = NewIndex;
+    CurrentPageIndex = LeftIndex;
     return true;
 }
 
@@ -183,5 +199,19 @@ void AMemoNotebookActor::TurnPage(int32 Direction)
         return;
     }
 
-    DisplayPage(CurrentPageIndex + (Direction > 0 ? 1 : -1));
+    DisplayPage(CurrentPageIndex + (Direction > 0 ? 2 : -2));
+}
+
+void AMemoNotebookActor::CloseNotebook()
+{
+    if (!ClosedMesh)
+    {
+        return;
+    }
+
+    // 읽고 있었다면 카메라와 입력부터 복구합니다.
+    CloseReader();
+
+    PaperMesh->SetStaticMesh(ClosedMesh);
+    bOpened = false;
 }

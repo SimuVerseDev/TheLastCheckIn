@@ -9,6 +9,7 @@
 #include "Core/Economy/HotelEconomySubsystem.h"
 #include "Core/Reputation/HotelReputationSubsystem.h"
 #include "Core/GameFlow/HotelPhaseSettings.h"
+#include "Core/GameFlow/HotelPhaseSubsystem.h"
 #include "Guests/GuestCharacter.h"
 #include "Guests/Pool/GuestPoolManager.h"
 #include "Guests/Party/GuestParty.h"
@@ -93,6 +94,8 @@ void AGuestScheduleManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
     ActiveParties.Reset();
     DinnerPlans.Reset();
+    DinnerStartedStays.Reset();
+    DinnerStartedDay = 0;
     DinnerPlanDay = -1;
     NextDinnerDepartureSeconds = 0.0;
     NextPartySize = 0;
@@ -186,9 +189,11 @@ void AGuestScheduleManager::TryAdmitGuest(double CurrentSeconds)
         SecondsOfDay < GameTime::HoursToSeconds(PhaseSettings->EveningStartHour);
 
     int32 EffectiveGuestLimit = DailyGuestLimit;
+    const UHotelPhaseSubsystem* Phase = GetWorld()->GetSubsystem<UHotelPhaseSubsystem>();
     if (const UTutorialSubsystem* Tutorial = GetWorld()->GetSubsystem<UTutorialSubsystem>();
-        Tutorial && Tutorial->IsTutorialActive()
-        && (Tutorial->GetCurrentStep() == ETutorialStep::CleanRoom
+        Tutorial && Phase && Phase->GetCurrentDay() == 1
+        && (Tutorial->GetCurrentStep() == ETutorialStep::NotStarted
+            || Tutorial->GetCurrentStep() == ETutorialStep::CleanRoom
             || Tutorial->GetCurrentStep() == ETutorialStep::UnlockRoom205
             || Tutorial->GetCurrentStep() == ETutorialStep::CheckInGuest)
         && DailyGuestLimit > 0)
@@ -464,6 +469,25 @@ void AGuestScheduleManager::UpdateDining(double CurrentSeconds)
 // 석식 일정과 일행 교대
 void AGuestScheduleManager::UpdateDinner(double CurrentSeconds)
 {
+    const UHotelPhaseSubsystem* Phase = GetWorld()->GetSubsystem<UHotelPhaseSubsystem>();
+    const int32 CurrentDay = Phase ? Phase->GetCurrentDay() : 0;
+    if (DinnerStartedDay != CurrentDay)
+    {
+        DinnerStartedStays.Reset();
+        DinnerStartedDay = CurrentDay;
+    }
+
+    const bool bDayOne = CurrentDay == 1;
+    if (bDayOne)
+    {
+        const UTutorialSubsystem* Tutorial = GetWorld()->GetSubsystem<UTutorialSubsystem>();
+        if (!Tutorial || Tutorial->GetCurrentStep() != ETutorialStep::ServeDinner
+            || DinnerStartedStays.Num() >= 3)
+        {
+            return;
+        }
+    }
+
     if (!bEnableDinner
         || DinnerStartHour >= DinnerEndHour
         || DinnerMenu.IsEmpty())
@@ -523,7 +547,8 @@ void AGuestScheduleManager::UpdateDinner(double CurrentSeconds)
     {
         UGuestParty* Party = PartyRef.Get();
 
-        if (!IsDinnerCandidate(Party, CurrentSeconds))
+        if (!IsDinnerCandidate(Party, CurrentSeconds)
+            || (bDayOne && DinnerStartedStays.Contains(Party->GetStayId())))
         {
             continue;
         }
@@ -576,8 +601,9 @@ void AGuestScheduleManager::UpdateDinner(double CurrentSeconds)
 
         if (TryStartPartyDinner(Party, CurrentSeconds))
         {
+            if (bDayOne) DinnerStartedStays.Add(Party->GetStayId());
             // 아직 출발하지 않은 구성원이 있으면 다음 출발 대상으로 남긴다.
-            Plan.bStarted = !Party->GetMembers().ContainsByPredicate(
+            Plan.bStarted = bDayOne || !Party->GetMembers().ContainsByPredicate(
                 [CurrentSeconds](const AGuestCharacter* Member)
                 {
                     const UGuestDiningComponent* Dining =
@@ -644,8 +670,15 @@ int32 AGuestScheduleManager::CountAvailableRoomGuests(
 // 객실 대기 인원을 남기고, 아직 석식에 가지 않은 구성원부터 보낸다.
 bool AGuestScheduleManager::TryStartPartyDinner(UGuestParty* Party, double CurrentSeconds)
 {
-    const int32 DepartureLimit = CountAvailableRoomGuests(CurrentSeconds)
+    int32 DepartureLimit = CountAvailableRoomGuests(CurrentSeconds)
         - FMath::Max(1, MinRoomGuestsForAnomaly);
+
+    const UHotelPhaseSubsystem* Phase = GetWorld()->GetSubsystem<UHotelPhaseSubsystem>();
+    if (Phase && Phase->GetCurrentDay() == 1)
+    {
+        // 세 팀이 각각 한 접시씩 주문하도록 대표 한 명만 보냅니다.
+        DepartureLimit = FMath::Min(DepartureLimit, 1);
+    }
 
     if (DepartureLimit <= 0 || !IsValid(Party) || !Party->TryReserveDinnerDeparture())
     {

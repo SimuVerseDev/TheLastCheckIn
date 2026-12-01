@@ -7,6 +7,7 @@
 #include "CCTV/CCTVMonitor.h"
 #include "Core/Time/GameClockSubsystem.h"
 #include "Core/Time/GameTimeMath.h"
+#include "FoodService/Data/DiningTypes.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogTutorial, Log, All);
 
@@ -61,6 +62,7 @@ void UTutorialSubsystem::HandleDayStarted(int32 Day)
 		UnbindGameplayEvents();
 		CleanedRooms.Reset();
 		CheckedInStays.Reset();
+		ServedDinnerStays.Reset();
 		bRoom205Purchased = false;
 		TArray<ARoomActor*> Rooms;
 		RoomQuery::GetRooms(GetWorld(), Rooms);
@@ -74,7 +76,7 @@ void UTutorialSubsystem::HandleDayStarted(int32 Day)
 		// StartRun currently always creates a new run. Future load code must restore
 		// tutorial state separately instead of invoking this new-day initialization.
 		PrepareInitialRoomDirt();
-		SetStep(ETutorialStep::CleanRoom);
+		SetStep(ETutorialStep::NotStarted);
 		// Include rooms already meeting the quest threshold when observation began.
 		for (const auto& Weak : CleaningVolumes)
 		{
@@ -144,6 +146,7 @@ bool UTutorialSubsystem::CompleteStep(ETutorialStep CompletedStep)
 	if (CompletedStep == ETutorialStep::CleanRoom && CleanedRooms.Num() != 4) return false;
 	if (CompletedStep == ETutorialStep::UnlockRoom205 && !bRoom205Purchased) return false;
 	if (CompletedStep == ETutorialStep::CheckInGuest && CheckedInStays.Num() < 5) return false;
+	if (CompletedStep == ETutorialStep::ServeDinner && ServedDinnerStays.Num() < 3) return false;
 	if (CompletedStep == ETutorialStep::ViewCCTV)
 	{
 		if (!bHasViewedCCTV || !Clock
@@ -158,7 +161,8 @@ bool UTutorialSubsystem::CompleteStep(ETutorialStep CompletedStep)
 	{
 	case ETutorialStep::CleanRoom: NextStep = ETutorialStep::UnlockRoom205; break;
 	case ETutorialStep::UnlockRoom205: NextStep = ETutorialStep::CheckInGuest; break;
-	case ETutorialStep::CheckInGuest: NextStep = ETutorialStep::ViewCCTV; break;
+	case ETutorialStep::CheckInGuest: NextStep = ETutorialStep::ServeDinner; break;
+	case ETutorialStep::ServeDinner: NextStep = ETutorialStep::ViewCCTV; break;
 	case ETutorialStep::AnomalyPresentation: NextStep = ETutorialStep::ReadBoardMemo; break;
 	case ETutorialStep::ReadBoardMemo: NextStep = ETutorialStep::ViewCCTV; break;
 	case ETutorialStep::ViewCCTV: NextStep = ETutorialStep::Completed; break;
@@ -276,7 +280,7 @@ void UTutorialSubsystem::HandleRoomCleaned(AHKRoomVolume* Volume, float Cleanlin
 
 void UTutorialSubsystem::HandleRoomPurchased(ARoomActor* Room)
 {
-	if (!IsTutorialActive() || !IsValid(Room) || Room->GetRoomNumber() != 205
+	if (!Phase || Phase->GetCurrentDay() != 1 || !IsValid(Room) || Room->GetRoomNumber() != 205
 		|| !Room->IsUnlocked() || !Room->WasPurchased()) return;
 	bRoom205Purchased = true;
 	EvaluateObjectives();
@@ -285,7 +289,7 @@ void UTutorialSubsystem::HandleRoomPurchased(ARoomActor* Room)
 
 void UTutorialSubsystem::HandleRoomOccupied(ARoomActor* Room, FGuid StayId)
 {
-	if (!IsTutorialActive() || !IsValid(Room) || Room->GetRoomState() != ERoomState::Occupied
+	if (!Phase || Phase->GetCurrentDay() != 1 || !IsValid(Room) || Room->GetRoomState() != ERoomState::Occupied
 		|| !StayId.IsValid() || CheckedInStays.Contains(StayId) || CheckedInStays.Num() >= 5) return;
 	// Remember day-one successes even before the objective becomes visible.
 	// Otherwise early guests could occupy all five rooms without counting.
@@ -311,6 +315,8 @@ FText UTutorialSubsystem::GetObjectiveText() const
 		return NSLOCTEXT("Tutorial", "Purchase205Desktop", "205호 해금하세요.\n컴퓨터 → 관리 → 해금목록 → 구매");
 	case ETutorialStep::CheckInGuest:
 		return FText::Format(NSLOCTEXT("Tutorial", "CheckInTeams", "손님 5팀을 체크인하세요. ({0}/5)"), FText::AsNumber(CheckedInStays.Num()));
+	case ETutorialStep::ServeDinner:
+		return FText::Format(NSLOCTEXT("Tutorial", "ServeDinnerTeams", "손님 3팀에게 음식을 만들어 제공하세요. ({0}/3)"), FText::AsNumber(ServedDinnerStays.Num()));
 		
 	case ETutorialStep::ReadBoardMemo: return NSLOCTEXT("Tutorial", "Memo", "보드 메모 확인하기");
 	case ETutorialStep::ViewCCTV:
@@ -320,4 +326,43 @@ FText UTutorialSubsystem::GetObjectiveText() const
 		return NSLOCTEXT("Tutorial", "CompletionSleepHint", "자정 이후 침대에서 잠을 자면\n다음 날로 넘어갑니다.");
 	default: return FText::GetEmpty();
 	}
+}
+
+void UTutorialSubsystem::NotifyNotebookRead()
+{
+	if (!Phase || Phase->GetCurrentDay() != 1
+		|| CurrentStep != ETutorialStep::NotStarted)
+	{
+		return;
+	}
+
+	SetStep(ETutorialStep::CleanRoom);
+
+	// 수첩을 읽기 전에 이미 청소한 객실도 확인합니다.
+	for (const auto& Weak : CleaningVolumes)
+	{
+		if (AHKRoomVolume* Volume = Weak.Get())
+		{
+			HandleRoomCleaned(Volume, Volume->GetCleanliness());
+		}
+	}
+
+	EvaluateObjectives();
+	OnProgressChanged.Broadcast();
+}
+
+void UTutorialSubsystem::NotifyDinnerServed(const FFoodOrderRecord& Order)
+{
+	if (!IsTutorialActive() || CurrentStep != ETutorialStep::ServeDinner
+		|| Order.Service != EFoodOrderService::Restaurant
+		|| Order.State != EFoodOrderState::Served
+		|| !Order.StayId.IsValid() || ServedDinnerStays.Contains(Order.StayId))
+	{
+		return;
+	}
+
+	// 주문과 다른 음식이어도 실제 제공이 끝났으면 해당 팀을 인정합니다.
+	ServedDinnerStays.Add(Order.StayId);
+	CompleteStep(ETutorialStep::ServeDinner);
+	OnProgressChanged.Broadcast();
 }
