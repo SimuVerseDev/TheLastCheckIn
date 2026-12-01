@@ -3,9 +3,14 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Core/Interaction/Interactable.h"
+#include "FoodService/Breakfast/BreakfastServingSource.h"
 #include "CerealDispenserActor.generated.h"
 
 class AFoodPlateActor;
+class AMilkStationActor;
+class UArrowComponent;
+class UBoxComponent;
+class UServingQueueComponent;
 class UCerealBoxComponent;
 class UFoodDefinition;
 class UMaterialInterface;
@@ -20,10 +25,13 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCerealDispenserEmptied);
 /*
 시리얼 박스(UCerealBoxComponent)를 든 채 E를 누르면 박스의 인분만큼 채워진다.
 빈 접시를 든 채 E를 누르면 시리얼 음식 한 개가 접시에 담기고 남은 양이 줄어든다.
-담긴 접시는 기존 뷔페 흐름(트레이에 옮기기 → 손님이 가져감)을 그대로 따른다.
+조식 제공처(IBreakfastServingSource)이기도 해서, 손님이 대기열에 섰다가 직접 시리얼을 접시에 받아 간다.
 */
 UCLASS()
-class THELASTCHECKIN_API ACerealDispenserActor : public AActor, public IInteractable
+class THELASTCHECKIN_API ACerealDispenserActor
+	: public AActor
+	, public IInteractable
+	, public IBreakfastServingSource
 {
 	GENERATED_BODY()
 
@@ -69,6 +77,28 @@ public:
 	virtual FText GetInteractPrompt_Implementation(AActor* Interactor) const override;
 	virtual void Interact_Implementation(AActor* Interactor) override;
 
+	/*
+	조식 제공처 : 손님
+	*/
+	virtual bool HasFood() const override;
+	virtual bool TryJoinQueue(AActor* Requester, FGuid RequestId) override;
+	virtual AActor* GetQueuePoint(AActor* Requester, FGuid RequestId) override;
+	virtual void LeaveQueue(AActor* Requester, FGuid RequestId) override;
+	virtual bool TryReserveServingPoint(AActor* Requester, FGuid RequestId) override;
+	virtual void ReleaseServingPoint(AActor* Requester, FGuid RequestId) override;
+	virtual AFoodPlateActor* TryTakeServing(
+		AActor* Requester,
+		FGuid RequestId,
+		const FTransform& PlateTransform) override;
+	virtual FRotator GetServingRotation() const override;
+	virtual AActor* GetFinishingStation(AActor* Requester, FGuid RequestId) const override;
+	virtual float GetFinishingGameMinutes() const override;
+	virtual void FinishServing(
+		AActor* Requester,
+		FGuid RequestId,
+		AFoodPlateActor* Plate,
+		bool bArrived) override;
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -82,6 +112,26 @@ protected:
 	// 통 안에 담긴 시리얼. 비어 있을 때는 숨겨져 있다.
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> CerealFillMesh;
+
+	// 손님이 시리얼을 받을 때 서 있을 영역 (GuestArrivalArea 태그로 도착 판정)
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UBoxComponent> ArrivalArea;
+
+	// 시리얼을 받는 손님이 바라볼 방향
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UArrowComponent> ServingDirection;
+
+	// 손님 대기열. 레벨에서 대기 위치(TargetPoint)를 맨 앞부터 지정한다.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UServingQueueComponent> ServingQueue;
+
+	// 손님이 시리얼을 받아 들고 갈 접시 BP
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Food|Cereal")
+	TSubclassOf<AFoodPlateActor> GuestPlateClass;
+
+	// 시리얼을 받은 손님이 들러 우유를 부을 곳. 비어 있거나 우유가 없으면 바로 좌석으로 간다.
+	UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "Food|Cereal")
+	TObjectPtr<AMilkStationActor> MilkStation;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Food|Cereal")
 	FText FillPrompt = NSLOCTEXT("Food", "FillCereal", "시리얼 채우기");
@@ -111,6 +161,9 @@ private:
 	void ServeTo(AFoodPlateActor* Plate);
 	void Empty();
 
+	// 풀에서 시리얼을 꺼내 접시 슬롯에 담고 1인분을 줄인다. 실패하면 음식을 풀에 돌려준다.
+	bool PlaceServingOn(AFoodPlateActor* Plate);
+
 	// 박스 메시가 있으면 그 메시로, 없으면 BP 기본 메시·머티리얼로 되돌린다.
 	void ApplyFillMesh(UStaticMesh* BoxFillMesh);
 
@@ -118,6 +171,9 @@ private:
 	static AFoodPlateActor* FindHeldPlate(const AActor* Interactor);
 
 	static bool IsServableFood(const UFoodDefinition* Food);
+
+	// 우유 스테이션에 들러야 하는지 (연결돼 있고 우유가 남아 있을 때)
+	bool ShouldVisitMilkStation() const;
 
 	// BP에 지정된 기본 시리얼 메시와 머티리얼 오버라이드 (BeginPlay에서 저장)
 	UPROPERTY(Transient)

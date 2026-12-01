@@ -115,10 +115,10 @@ bool AGuestCharacter::NotifyDestinationReached(AActor* ReachedTarget)
 
 	case EGuestState::MovingToBuffet:
 		{
-			const ABuffetStation* Station =
-				Cast<ABuffetStation>(ReachedTarget);
+			const IBreakfastServingSource* Station =
+				Cast<IBreakfastServingSource>(ReachedTarget);
 
-			if (!IsValid(Station))
+			if (!Station)
 			{
 				return false;
 			}
