@@ -9,6 +9,8 @@
 #include "Animation/AnimMontage.h"
 #include "Core/Time/GameClockSubsystem.h"
 #include "Core/Time/GameTimeMath.h"
+#include "Core/Economy/HotelEconomySubsystem.h"
+#include "Core/Reputation/HotelReputationSubsystem.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -291,7 +293,22 @@ bool UGuestDiningComponent::TryCollectBreakfast()
         VisitId,
         PlateTransform);
 
-    return IsValid(BreakfastPlate.Get());
+    if (!IsValid(BreakfastPlate.Get()))
+    {
+        return false;
+    }
+
+    // 손님이 조식 접시를 실제로 받은 순간 수입을 반영한다.
+    if (UWorld* World = GetWorld())
+    {
+        if (UHotelEconomySubsystem* Economy =
+            World->GetSubsystem<UHotelEconomySubsystem>())
+        {
+            Economy->AddIncome(100.0f);
+        }
+    }
+
+    return true;
 }
 
 bool UGuestDiningComponent::PlaceBreakfastPlateOnTable()
@@ -603,8 +620,15 @@ void UGuestDiningComponent::AdvanceDining(double CurrentSeconds, bool bBreakfast
 
     if (State == EGuestState::Seated)
     {
+        // 서빙 반응이 끝난 뒤 식사 시간 만료를 처리한다.
+        if (ActiveDinnerReaction != EFoodServeResult::None)
+        {
+            return;
+        }
+        
         if (CurrentSeconds >= WaitUntilSeconds)
         {
+            
             if (MealType == EGuestMealType::Dinner && !bDinnerServed)
             {
                 CancelDinnerOrder(
@@ -1199,29 +1223,52 @@ void UGuestDiningComponent::HandleDiningBlendOut(
     }
 }
 
-void UGuestDiningComponent::HandleDiningMontageEnded(
-    UAnimMontage* Montage, bool bInterrupted, uint32 Serial)
+void UGuestDiningComponent::HandleDiningMontageEnded(UAnimMontage* Montage, bool bInterrupted, uint32 Serial)
 {
     if (Serial != DiningAnimationSerial || Montage != ActiveDiningMontage)
     {
         return;
     }
+
     ActiveDiningMontage = nullptr;
     DiningAnimInstance.Reset();
+
+    // 서빙 반응은 착석 완료 처리와 구분한다.
+    const EFoodServeResult FinishedReaction = ActiveDinnerReaction;
+    ActiveDinnerReaction = EFoodServeResult::None;
+
+    if (FinishedReaction != EFoodServeResult::None)
+    {
+        bStandingUp = false;
+        bStandUpCompleted = false;
+        bSeatedPose = true;
+
+        // 메뉴 불일치이거나 이미 복귀 요청을 받았다면 퇴장한다.
+        if (FinishedReaction == EFoodServeResult::WrongOrder || bReturning)
+        {
+            BeginReturnToRoom();
+        }
+
+        // 정상 반응은 종료되거나 중단돼도 기존 식사 시간을 유지한다.
+        return;
+    }
     if (bInterrupted)
     {
-        // 동작이 중단되면 주문을 생성하거나 일어서기를 재시도하지 않고 복귀한다.
+        // 앉기나 일어서기가 중단되면 기존 복귀 절차를 따른다.
         // 의자에서 나갈 때의 충돌 검사는 그대로 수행한다.
         bStandUpCompleted = true;
         bSeatedPose = false;
         BeginReturnToRoom();
         return;
     }
+
     if (bStandingUp)
     {
         bStandUpCompleted = true;
         bSeatedPose = false;
+
         TryLeaveSeat();
+
         if (bReturning)
         {
             BeginReturnToRoom();
@@ -1230,6 +1277,7 @@ void UGuestDiningComponent::HandleDiningMontageEnded(
     else
     {
         FinishSitDown();
+
         if (bReturning)
         {
             BeginReturnToRoom();
@@ -1239,6 +1287,9 @@ void UGuestDiningComponent::HandleDiningMontageEnded(
 
 void UGuestDiningComponent::StopDiningMontage()
 {
+    // 방문 종료나 풀 반환 시 반응 상태를 초기화한다.
+    ActiveDinnerReaction = EFoodServeResult::None;
+    
     ++DiningAnimationSerial;
     UAnimMontage* Montage = ActiveDiningMontage;
     UAnimInstance* Anim = DiningAnimInstance.Get();
@@ -1659,13 +1710,13 @@ bool UGuestDiningComponent::TryServeDinner(AActor* Interactor)
     DinnerPlateLeaseId = PlateLease;
     bDinnerServed = true;
 
-    // 음식을 받은 시점부터 식사 시간을 계산한다.
+    // 정상 서빙은 음식을 받은 시점부터 식사 시간을 계산한다.
     WaitUntilSeconds =
         CurrentSeconds + FMath::Max(0.1f, DinnerEatGameMinutes) * 60.0;
 
     Plate->SetDinnerServed(true);
 
-    // 접시와 손님 상태가 준비된 뒤 결과를 전달한다.
+    // 접시와 손님 상태가 준비된 뒤 제공 결과를 전달한다.
     OnDinnerServed.Broadcast(ServedOrder);
 
     if (IsValid(Orders))
@@ -1673,9 +1724,121 @@ bool UGuestDiningComponent::TryServeDinner(AActor* Interactor)
         Orders->OnOrdersChanged.Broadcast();
     }
 
+    // 제공이 확정된 음식의 결과에 따라 수입과 평판을 반영한다.
+    if (UWorld* World = GetWorld())
+    {
+        if (ServedOrder.ServeResult == EFoodServeResult::Correct)
+        {
+            if (UHotelEconomySubsystem* Economy =
+                World->GetSubsystem<UHotelEconomySubsystem>())
+            {
+                Economy->AddIncome(100.0f);
+            }
+
+            if (UHotelReputationSubsystem* Reputation =
+                World->GetSubsystem<UHotelReputationSubsystem>())
+            {
+                Reputation->AddReputation(
+                    EReputationReason::DinnerServedCorrectly);
+            }
+        }
+        else if (ServedOrder.ServeResult == EFoodServeResult::WrongOrder)
+        {
+            if (UHotelReputationSubsystem* Reputation =
+                World->GetSubsystem<UHotelReputationSubsystem>())
+            {
+                Reputation->AddReputation(
+                    EReputationReason::DinnerWrongFoodServed);
+            }
+        }
+    }
+
+    // 이벤트 처리 중 방문이 끝나거나 손님이 재사용됐다면 반응을 시작하지 않는다.
+    if (MatchesDinnerVisit(ServingStayId, ServingVisitId)
+        && DinnerOrderId == ServingOrderId
+        && bDinnerServed
+        && !bReturning)
+    {
+        BeginDinnerReaction(ServedOrder.ServeResult);
+    }
+
     return true;
 }
 
+void UGuestDiningComponent::BeginDinnerReaction(EFoodServeResult Result)
+{
+    if (Result != EFoodServeResult::Correct
+        && Result != EFoodServeResult::WrongOrder)
+    {
+        return;
+    }
+
+    if (!bVisitActive
+        || bReturning
+        || !bPlacedAtSeat
+        || !bDinnerServed
+        || ActiveDinnerReaction != EFoodServeResult::None)
+    {
+        return;
+    }
+
+    const bool bWrongOrder = Result == EFoodServeResult::WrongOrder;
+
+    // 다른 식당 동작이 진행 중이면 반응을 겹쳐 재생하지 않는다.
+    if (IsValid(ActiveDiningMontage))
+    {
+        if (bWrongOrder)
+        {
+            BeginReturnToRoom();
+        }
+
+        return;
+    }
+
+    const TArray<TObjectPtr<UAnimMontage>>& Montages =
+        bWrongOrder
+            ? WrongDinnerReactionMontages
+            : CorrectDinnerReactionMontages;
+
+    // 비어 있는 항목을 제외하고 재생할 후보를 모은다.
+    TArray<UAnimMontage*, TInlineAllocator<4>> Candidates;
+
+    for (const TObjectPtr<UAnimMontage>& Montage : Montages)
+    {
+        if (IsValid(Montage.Get()))
+        {
+            Candidates.Add(Montage.Get());
+        }
+    }
+
+    // 반응이 없으면 정상 서빙은 식사를 이어가고, 불일치는 퇴장한다.
+    if (Candidates.IsEmpty())
+    {
+        if (bWrongOrder)
+        {
+            BeginReturnToRoom();
+        }
+
+        return;
+    }
+
+    const int32 RandomIndex = FMath::RandRange(0, Candidates.Num() - 1);
+
+    ActiveDinnerReaction = Result;
+    bSeatedPose = true;
+    bStandUpCompleted = false;
+
+    if (!PlayDiningMontage(Candidates[RandomIndex], false))
+    {
+        ActiveDinnerReaction = EFoodServeResult::None;
+
+        // 재생에 실패해도 서빙 결과에 맞는 행동을 이어간다.
+        if (bWrongOrder)
+        {
+            BeginReturnToRoom();
+        }
+    }
+}
 void UGuestDiningComponent::ClearDinnerPlate()
 {
     AServingDishActor* Plate = DinnerPlate.Get();
@@ -1712,15 +1875,48 @@ void UGuestDiningComponent::CancelDinnerOrder(EFoodOrderCancelReason Reason)
         return;
     }
 
-    if (UWorld* World = GetWorld())
+    // 취소 이벤트에서 다시 호출돼도 같은 주문을 중복 처리하지 않는다.
+    const FGuid OrderIdToCancel = DinnerOrderId;
+    DinnerOrderId.Invalidate();
+
+    UWorld* World = GetWorld();
+
+    if (!IsValid(World))
     {
-        if (UFoodOrderSubsystem* Orders = World->GetSubsystem<UFoodOrderSubsystem>())
-        {
-            Orders->CancelOrder(DinnerOrderId, Reason);
-        }
+        return;
     }
 
-    DinnerOrderId.Invalidate();
+    UFoodOrderSubsystem* Orders =
+        World->GetSubsystem<UFoodOrderSubsystem>();
+
+    if (!IsValid(Orders))
+    {
+        return;
+    }
+
+    FFoodOrderRecord Order;
+
+    // 주문을 접수하지 않은 채 대기 시간이 끝난 경우만 감점한다.
+    const bool bMissedDinnerOrder =
+        Reason == EFoodOrderCancelReason::ServiceWaitExpired
+        && Orders->GetOrder(OrderIdToCancel, Order)
+        && Order.Service == EFoodOrderService::Restaurant
+        && Order.State == EFoodOrderState::PendingAcceptance
+        && Order.Guest.Get() == GetOwner()
+        && Order.StayId == VisitStayId
+        && Order.VisitId == DiningVisitId;
+
+    Orders->CancelOrder(OrderIdToCancel, Reason);
+
+    if (bMissedDinnerOrder && IsValid(World))
+    {
+        if (UHotelReputationSubsystem* Reputation =
+            World->GetSubsystem<UHotelReputationSubsystem>())
+        {
+            Reputation->AddReputation(
+                EReputationReason::DinnerOrderNotTaken);
+        }
+    }
 }
 
 // 객실 복귀와 방문 정리
