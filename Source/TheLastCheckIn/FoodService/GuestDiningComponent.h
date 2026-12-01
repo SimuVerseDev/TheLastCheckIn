@@ -149,6 +149,14 @@ protected:
     UPROPERTY(EditAnywhere, Category = "Dining|Movement",
         meta = (ClampMin = "1.0", Units = "s"))
     float MovementTimeoutSeconds = 60.0f;
+    
+    // 주문과 다른 음식을 받았을 때 무작위로 재생할 반응.
+    UPROPERTY(EditAnywhere, Category = "Dining|Animation")
+    TArray<TObjectPtr<UAnimMontage>> WrongDinnerReactionMontages;
+    
+    // 주문한 음식을 받았을 때 무작위로 재생할 반응.
+    UPROPERTY(EditAnywhere, Category = "Dining|Animation")
+    TArray<TObjectPtr<UAnimMontage>> CorrectDinnerReactionMontages;
 
 private:
     // 착석, 투숙, 좌석 예약, 대기 시간을 확인하고 현재 주문을 조회한다.
@@ -160,8 +168,7 @@ private:
         AActor* Interactor, UHKCarryComponent*& OutCarry) const;
 
     // 주문 접수가 끝났고 그릇을 놓을 수 있는지 확인한다.
-    bool CanReceiveDinner(
-        const AServingDishActor* IncomingPlate = nullptr) const;
+    bool CanReceiveDinner(const AServingDishActor* IncomingPlate = nullptr) const;
 
     // 손님이 사용한 그릇과 음식을 풀에 반환한다.
     void ClearDinnerPlate();
@@ -293,4 +300,10 @@ private:
 
     // 좌석과 메뉴를 확보하고 출발을 기다리는 상태.
     bool bDinnerPrepared = false;
+    
+    // 서빙 결과에 맞는 반응을 무작위로 재생한다.
+    void BeginDinnerReaction(EFoodServeResult Result);
+
+    // 현재 재생 중인 반응을 구분한다.
+    EFoodServeResult ActiveDinnerReaction = EFoodServeResult::None;
 };

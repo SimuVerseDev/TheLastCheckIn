@@ -29,9 +29,10 @@ public:
 	기본 방값 * StarRateMultipliers
 	*/
 	UPROPERTY(Config, EditAnywhere, Category = "Room Rate")
-	TArray<float> StarRateMultipliers = { 1.0f, 1.1f, 1.2f, 1.35f, 1.5f, 1.7f };
+	TArray<float> StarRateMultipliers = {1.0f, 1.1f, 1.2f, 1.35f, 1.5f, 1.7f};
 
-	UPROPERTY(Config, EditAnywhere, Category = "Cleanliness", meta = (ClampMin = "0", ClampMax = "100")) // META : 최소/최대 범위를 강제
+	UPROPERTY(Config, EditAnywhere, Category = "Cleanliness", meta = (ClampMin = "0", ClampMax = "100"))
+	// META : 최소/최대 범위를 강제
 	float CleanBonusThreshold = 90.0f;
 	UPROPERTY(Config, EditAnywhere, Category = "Cleanliness", meta = (ClampMin = "0", ClampMax = "100"))
 	float DirtyPenaltyThreshold = 60.0f;
@@ -48,16 +49,20 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Deltas")
 	TMap<EReputationReason, int32> ReasonDeltas =
 	{
-		{ EReputationReason::CheckoutSingle, 10 },
-		{ EReputationReason::CheckoutDouble, 15 },
-		{ EReputationReason::CleanRoomAssigned, 10 },
-		{ EReputationReason::DirtyRoomAssigned, -20 },
-		{ EReputationReason::NeighborAnomalyGuest, -15 },
-		{ EReputationReason::Complaint, -10 },
-		{ EReputationReason::ForcedCheckout, -15 },
-		{ EReputationReason::AnomalyGuestHandled, 30 },
-		{ EReputationReason::PossessionCleared, 25 },
-		{ EReputationReason::NormalGuestAttacked, -50 },
-		{ EReputationReason::LightAnomalyResolved, 30 },
+		{EReputationReason::CheckoutSingle, 10},
+		{EReputationReason::CheckoutDouble, 15},
+		{EReputationReason::CleanRoomAssigned, 10},
+		{EReputationReason::DirtyRoomAssigned, -20},
+		{EReputationReason::NeighborAnomalyGuest, -15},
+		{EReputationReason::Complaint, -10},
+		{EReputationReason::ForcedCheckout, -15},
+		{EReputationReason::AnomalyGuestHandled, 30},
+		{EReputationReason::PossessionCleared, 25},
+		{EReputationReason::NormalGuestAttacked, -50},
+		{EReputationReason::LightAnomalyResolved, 30},
+		{EReputationReason::DinnerServedCorrectly, 5},
+		{EReputationReason::DinnerWrongFoodServed, -5},
+		{EReputationReason::DinnerOrderNotTaken, -10},
+
 	};
 };
