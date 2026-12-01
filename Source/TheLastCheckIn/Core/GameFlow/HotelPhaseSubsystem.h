@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "Engine/TimerHandle.h"
 #include "Core/GameFlow/Enums/HotelPhaseTypes.h"
 #include "HotelPhaseSubsystem.generated.h"
 
@@ -80,9 +81,7 @@ public:
 	*/
 	UPROPERTY(BlueprintAssignable, Category = "ChaseDoll")
 	FOnPlayerDied OnPlayerDied;
-	
-	bool bIsDead = false;
-	
+
 	UFUNCTION()
 	void NotifyPlayerDied(APlayerController* PC);
 	
@@ -106,4 +105,11 @@ private:
 	
 	bool bRunActive = false;
 	bool bEnteringSettlement = false;
+
+	/*
+	Die -> Respawn
+	*/
+	bool bIsDead = false;
+	FTimerHandle RespawnTimer;
+	void RestoreDayAfterDeath();
 };
