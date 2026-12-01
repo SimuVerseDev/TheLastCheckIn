@@ -14,6 +14,7 @@ class ABuffetStation;
 class ADiningSeat;
 class UFoodDefinition;
 class APlayerController;
+class UDinnerOrderWidget;
 
 struct FGuestDinnerPlan
 {
@@ -32,7 +33,13 @@ class THELASTCHECKIN_API AGuestScheduleManager : public AActor
 public:
     AGuestScheduleManager();
 
+    // 이 매니저에 설정된 석식 운영 시간인지 확인한다.
+    bool IsDinnerTime(double CurrentSeconds) const;
+
 protected:
+    UPROPERTY(EditDefaultsOnly, Category = "Schedule|Dinner|UI", meta = (AllowAbstract = "false"))
+    TSubclassOf<UDinnerOrderWidget> DinnerOrderWidgetClass;
+
     virtual void BeginPlay() override;
 
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -152,6 +159,12 @@ protected:
     TArray<TObjectPtr<UFoodDefinition>> DinnerMenu;
 
 private:
+    // 플레이어가 준비되면 주문 UI를 한 번 생성한다.
+    void EnsureDinnerOrderWidget();
+
+    UPROPERTY(Transient)
+    TObjectPtr<UDinnerOrderWidget> DinnerOrderWidget;
+
     UFUNCTION()
     void HandleTimeAdvanced(double PreviousSeconds, double CurrentSeconds);
 
