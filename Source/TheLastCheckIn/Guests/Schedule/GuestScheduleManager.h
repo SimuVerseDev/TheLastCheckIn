@@ -116,6 +116,11 @@ protected:
     UPROPERTY(EditInstanceOnly, Category = "Schedule|Breakfast")
     TArray<TObjectPtr<ABuffetStation>> BreakfastBuffets;
 
+    // 뷔페 외에 손님이 조식을 받아 갈 곳 (시리얼 디스펜서 등).
+    UPROPERTY(EditInstanceOnly, Category = "Schedule|Breakfast",
+        meta = (MustImplement = "/Script/TheLastCheckIn.BreakfastServingSource"))
+    TArray<TObjectPtr<AActor>> BreakfastServingSources;
+
     // 조식과 석식 손님이 함께 사용할 좌석.
     UPROPERTY(EditInstanceOnly, Category = "Schedule|Dining")
     TArray<TObjectPtr<ADiningSeat>> DiningSeats;

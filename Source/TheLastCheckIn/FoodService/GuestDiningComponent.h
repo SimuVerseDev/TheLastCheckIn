@@ -5,7 +5,6 @@
 #include "FoodService/Data/DiningTypes.h"
 #include "GuestDiningComponent.generated.h"
 
-class ABuffetStation;
 class ADiningSeat;
 class AGuestCharacter;
 class ATargetPoint;
@@ -26,7 +25,7 @@ public:
 
     // 방문 준비와 출발.
     bool TryStartBreakfast(
-        const TArray<TObjectPtr<ABuffetStation>>& Stations,
+        const TArray<TObjectPtr<AActor>>& Stations,
         const TArray<TObjectPtr<ADiningSeat>>& Seats,
         double CurrentSeconds);
 
@@ -134,6 +133,14 @@ private:
     
     // 조식 접시 수령, 식탁 배치, 정리.
     bool TryCollectBreakfast();
+
+    // 접시를 받은 뒤 들를 곳(예: 우유 스테이션)이 있으면 이동을 시작한다.
+    bool TryBeginBreakfastFinishing(double WorldNow);
+    void UpdateBreakfastFinishing(double CurrentSeconds, double WorldNow);
+    void FinishBreakfastServing(bool bArrived);
+
+    // 접시를 받은 뒤 들를 곳으로 가는 중이거나 머무는 중.
+    bool bFinishingBreakfast = false;
     bool PlaceBreakfastPlateOnTable();
     void ClearBreakfastPlate();
 
@@ -173,7 +180,8 @@ private:
     EGuestMealType MealType = EGuestMealType::None;
 
     UPROPERTY(Transient)
-    TWeakObjectPtr<ABuffetStation> Buffet;
+    // 조식을 받을 곳 (IBreakfastServingSource를 구현한 뷔페·디스펜서 등).
+    TWeakObjectPtr<AActor> Buffet;
 
     UPROPERTY(Transient)
     TWeakObjectPtr<AActor> QueueTarget;

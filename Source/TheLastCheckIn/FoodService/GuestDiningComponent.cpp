@@ -10,7 +10,7 @@
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
-#include "FoodService/Buffet/BuffetStation.h"
+#include "FoodService/Breakfast/BreakfastServingSource.h"
 #include "FoodService/Data/FoodDefinition.h"
 #include "FoodService/Orders/FoodOrderSubsystem.h"
 #include "FoodService/Items/FoodPlateActor.h"
@@ -87,7 +87,7 @@ void UGuestDiningComponent::BeginVisit(
 
 // 조식 출발과 줄서기
 bool UGuestDiningComponent::TryStartBreakfast(
-    const TArray<TObjectPtr<ABuffetStation>>& Stations,
+    const TArray<TObjectPtr<AActor>>& Stations,
     const TArray<TObjectPtr<ADiningSeat>>& Seats,
     double CurrentSeconds)
 {
@@ -114,16 +114,17 @@ bool UGuestDiningComponent::TryStartBreakfast(
         return false;
     }
 
-    TArray<ABuffetStation*> Candidates;
+    TArray<AActor*> Candidates;
 
-    for (const TObjectPtr<ABuffetStation>& StationRef : Stations)
+    for (const TObjectPtr<AActor>& StationRef : Stations)
     {
-        ABuffetStation* Station = StationRef.Get();
+        AActor* Station = StationRef.Get();
+        const IBreakfastServingSource* Source = Cast<IBreakfastServingSource>(Station);
 
-        if (IsValid(Station)
+        if (Source
             && !Station->IsActorBeingDestroyed()
             && Station->GetWorld() == GetWorld()
-            && Station->HasFood())
+            && Source->HasFood())
         {
             Candidates.AddUnique(Station);
         }
@@ -141,32 +142,33 @@ bool UGuestDiningComponent::TryStartBreakfast(
     {
         const int32 Index = FMath::RandRange(0, Candidates.Num() - 1);
 
-        ABuffetStation* Station = Candidates[Index];
+        AActor* Station = Candidates[Index];
         Candidates.RemoveAtSwap(Index);
 
-        if (!IsValid(Station) || Station->IsActorBeingDestroyed())
+        IBreakfastServingSource* Source = Cast<IBreakfastServingSource>(Station);
+        if (!Source || Station->IsActorBeingDestroyed())
         {
             continue;
         }
 
         const FGuid NewVisitId = FGuid::NewGuid();
 
-        if (!Station->TryJoinQueue(Guest, NewVisitId))
+        if (!Source->TryJoinQueue(Guest, NewVisitId))
         {
             continue;
         }
 
-        AActor* QueuePoint = Station->GetQueuePoint(Guest, NewVisitId);
+        AActor* QueuePoint = Source->GetQueuePoint(Guest, NewVisitId);
         if (!IsValid(QueuePoint))
         {
-            Station->LeaveQueue(Guest, NewVisitId);
+            Source->LeaveQueue(Guest, NewVisitId);
             continue;
         }
 
         // 앉을 자리를 확보하지 못하면 이번 줄 등록을 취소
         if (!TryReserveSeat(Seats))
         {
-            Station->LeaveQueue(Guest, NewVisitId);
+            Source->LeaveQueue(Guest, NewVisitId);
             continue;
         }
 
@@ -196,8 +198,9 @@ bool UGuestDiningComponent::TryStartBreakfast(
 void UGuestDiningComponent::UpdateQueue(double WorldNow)
 {
     AGuestCharacter* Guest = Cast<AGuestCharacter>(GetOwner());
-    ABuffetStation* Station = Buffet.Get();
-    if (!IsValid(Guest) || !IsValid(Station))
+    AActor* StationActor = Buffet.Get();
+    IBreakfastServingSource* Station = Cast<IBreakfastServingSource>(StationActor);
+    if (!IsValid(Guest) || !Station)
     {
         BeginReturnToRoom();
         return;
@@ -240,7 +243,7 @@ void UGuestDiningComponent::UpdateQueue(double WorldNow)
         return;
     }
 
-    if (!Guest->BeginMoveTo(Station, EGuestState::MovingToBuffet))
+    if (!Guest->BeginMoveTo(StationActor, EGuestState::MovingToBuffet))
     {
         BeginReturnToRoom();
         return;
@@ -267,10 +270,10 @@ bool UGuestDiningComponent::TryCollectBreakfast()
     }
 
     AGuestCharacter* Guest = Cast<AGuestCharacter>(GetOwner());
-    ABuffetStation* Station = Buffet.Get();
+    IBreakfastServingSource* Station = Cast<IBreakfastServingSource>(Buffet.Get());
 
     if (!IsValid(Guest)
-        || !IsValid(Station)
+        || !Station
         || !IsValid(Guest->GetRootComponent()))
     {
         return false;
@@ -623,12 +626,20 @@ void UGuestDiningComponent::AdvanceDining(double CurrentSeconds, bool bBreakfast
         return;
     }
 
-    ABuffetStation* Station = Buffet.Get();
+    // 접시를 받은 손님은 음식이 떨어지거나 영업이 끝나도 마무리를 마치고 좌석으로 간다.
+    if (bFinishingBreakfast)
+    {
+        UpdateBreakfastFinishing(CurrentSeconds, WorldNow);
+        return;
+    }
+
+    AActor* StationActor = Buffet.Get();
+    const IBreakfastServingSource* Station = Cast<IBreakfastServingSource>(StationActor);
 
     // 이미 의자로 이동했거나 착석한 손님은 영업 종료 후에도 식사를 마친다.
     if (!bBreakfastOpen
-        || !IsValid(Station)
-        || Station->IsActorBeingDestroyed()
+        || !Station
+        || StationActor->IsActorBeingDestroyed()
         || !Station->HasFood())
     {
         BeginReturnToRoom();
@@ -666,8 +677,94 @@ void UGuestDiningComponent::AdvanceDining(double CurrentSeconds, bool bBreakfast
             return;
         }
 
+        if (TryBeginBreakfastFinishing(WorldNow))
+        {
+            return;
+        }
+
         BeginMoveToSeat();
     }
+}
+
+/*
+조식 마무리 (접시를 받은 뒤 들를 곳)
+*/
+bool UGuestDiningComponent::TryBeginBreakfastFinishing(double WorldNow)
+{
+    AGuestCharacter* Guest = Cast<AGuestCharacter>(GetOwner());
+    const IBreakfastServingSource* Station = Cast<IBreakfastServingSource>(Buffet.Get());
+
+    if (!IsValid(Guest) || !Station)
+    {
+        return false;
+    }
+
+    AActor* FinishingStation = Station->GetFinishingStation(Guest, VisitId);
+    if (!IsValid(FinishingStation) || FinishingStation->IsActorBeingDestroyed())
+    {
+        return false;
+    }
+
+    bFinishingBreakfast = true;
+    WaitUntilSeconds = -1.0;
+    MoveDeadlineWorldSeconds = WorldNow + FMath::Max(1.0f, MovementTimeoutSeconds);
+
+    // 도착 판정과 방향은 뷔페 앞에 서는 것과 같다.
+    if (!Guest->BeginMoveTo(FinishingStation, EGuestState::MovingToBuffet))
+    {
+        FinishBreakfastServing(false);
+    }
+
+    return true;
+}
+
+void UGuestDiningComponent::UpdateBreakfastFinishing(double CurrentSeconds, double WorldNow)
+{
+    AGuestCharacter* Guest = Cast<AGuestCharacter>(GetOwner());
+
+    if (!IsValid(Guest))
+    {
+        return;
+    }
+
+    if (Guest->GetGuestState() == EGuestState::MovingToBuffet)
+    {
+        // 들를 곳에 가지 못하면 받은 음식만 들고 좌석으로 간다.
+        if (WorldNow >= MoveDeadlineWorldSeconds)
+        {
+            FinishBreakfastServing(false);
+        }
+
+        return;
+    }
+
+    if (WaitUntilSeconds < 0.0)
+    {
+        const IBreakfastServingSource* Station = Cast<IBreakfastServingSource>(Buffet.Get());
+        const float FinishingMinutes = Station ? Station->GetFinishingGameMinutes() : 0.0f;
+
+        WaitUntilSeconds =
+            CurrentSeconds
+            + GameTime::MinutesToSeconds(FMath::Max(0.1f, FinishingMinutes));
+    }
+
+    if (CurrentSeconds >= WaitUntilSeconds)
+    {
+        FinishBreakfastServing(true);
+    }
+}
+
+void UGuestDiningComponent::FinishBreakfastServing(bool bArrived)
+{
+    if (IBreakfastServingSource* Station = Cast<IBreakfastServingSource>(Buffet.Get()))
+    {
+        Station->FinishServing(GetOwner(), VisitId, BreakfastPlate.Get(), bArrived);
+    }
+
+    bFinishingBreakfast = false;
+    WaitUntilSeconds = -1.0;
+
+    BeginMoveToSeat();
 }
 
 // 좌석 예약과 이동
@@ -1361,7 +1458,7 @@ void UGuestDiningComponent::BeginReturnToRoom()
 
 void UGuestDiningComponent::ReleaseBuffetReservation()
 {
-    if (ABuffetStation* Station = Buffet.Get())
+    if (IBreakfastServingSource* Station = Cast<IBreakfastServingSource>(Buffet.Get()))
     {
         Station->LeaveQueue(GetOwner(), VisitId);
     }
@@ -1383,6 +1480,7 @@ void UGuestDiningComponent::ClearVisit()
 
     MealType = EGuestMealType::None;
     PendingDinnerFood = nullptr;
+    bFinishingBreakfast = false;
 
     DiningVisitId.Invalidate();
     VisitStayId.Invalidate();

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Core/Interaction/Interactable.h"
+#include "FoodService/Breakfast/BreakfastServingSource.h"
 #include "BuffetStation.generated.h"
 
 class UBoxComponent;
@@ -19,6 +20,7 @@ UCLASS()
 class THELASTCHECKIN_API ABuffetStation
     : public AActor
     , public IInteractable
+    , public IBreakfastServingSource
 {
     GENERATED_BODY()
 
@@ -45,7 +47,7 @@ public:
         FGuid ExpectedLeaseId);
 
     UFUNCTION(BlueprintPure, Category = "Food|Buffet")
-    bool HasFood() const;
+    virtual bool HasFood() const override;
 
     UFUNCTION(BlueprintPure, Category = "Food|Buffet")
     int32 GetRemainingServings() const;
@@ -56,28 +58,28 @@ public:
     /*
     손님 대기열
     */
-    bool TryJoinQueue(AActor* Requester, FGuid RequestId);
+    virtual bool TryJoinQueue(AActor* Requester, FGuid RequestId) override;
 
-    AActor* GetQueuePoint(AActor* Requester, FGuid RequestId);
+    virtual AActor* GetQueuePoint(AActor* Requester, FGuid RequestId) override;
 
-    void LeaveQueue(AActor* Requester, FGuid RequestId);
-
-    UFUNCTION(BlueprintCallable, Category = "Food|Buffet")
-    bool TryReserveServingPoint(AActor* Requester, FGuid RequestId);
+    virtual void LeaveQueue(AActor* Requester, FGuid RequestId) override;
 
     UFUNCTION(BlueprintCallable, Category = "Food|Buffet")
-    void ReleaseServingPoint(AActor* Requester, FGuid RequestId);
+    virtual bool TryReserveServingPoint(AActor* Requester, FGuid RequestId) override;
+
+    UFUNCTION(BlueprintCallable, Category = "Food|Buffet")
+    virtual void ReleaseServingPoint(AActor* Requester, FGuid RequestId) override;
 
     /*
     손님 음식 전달
     */
     UFUNCTION(BlueprintCallable, Category = "Food|Buffet")
-    AFoodPlateActor* TryTakeServing(
+    virtual AFoodPlateActor* TryTakeServing(
         AActor* Requester,
         FGuid RequestId,
-        const FTransform& PlateTransform);
+        const FTransform& PlateTransform) override;
 
-    FRotator GetServingRotation() const;
+    virtual FRotator GetServingRotation() const override;
 
 protected:
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "Food|Queue")

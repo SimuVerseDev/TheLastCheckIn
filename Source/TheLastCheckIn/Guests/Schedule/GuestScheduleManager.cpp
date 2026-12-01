@@ -429,6 +429,15 @@ void AGuestScheduleManager::UpdateDining(double CurrentSeconds)
         return;
     }
 
+    // 뷔페와 그 밖의 조식 제공처를 함께 손님에게 넘긴다.
+    TArray<TObjectPtr<AActor>> ServingSources;
+    ServingSources.Reserve(BreakfastBuffets.Num() + BreakfastServingSources.Num());
+    for (const TObjectPtr<ABuffetStation>& Station : BreakfastBuffets)
+    {
+        ServingSources.Add(Station);
+    }
+    ServingSources.Append(BreakfastServingSources);
+
     // 매번 같은 손님이 먼저 예약하지 않도록 순서를 섞는다.
     for (int32 Index = Guests.Num() - 1; Index > 0; --Index)
     {
@@ -447,7 +456,7 @@ void AGuestScheduleManager::UpdateDining(double CurrentSeconds)
 
         if (IsValid(Dining))
         {
-            Dining->TryStartBreakfast(BreakfastBuffets, DiningSeats, CurrentSeconds);
+            Dining->TryStartBreakfast(ServingSources, DiningSeats, CurrentSeconds);
         }
     }
 }
