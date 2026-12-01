@@ -2,8 +2,11 @@
 #include "Core/GameFlow/HotelPhaseSettings.h"
 #include "Core/Time/GameClockSubsystem.h"
 #include "Core/Time/GameTimeMath.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/Character.h"
 #include "Engine/World.h"
+#include "TimerManager.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogHotelPhase, Log, All);
 
@@ -240,14 +243,44 @@ Die -> Respawn
 */
 void UHotelPhaseSubsystem::NotifyPlayerDied(APlayerController* PC)
 {
-	if (bIsDead)
+	if (bIsDead || !bRunActive || !Clock || !PC)
 	{
 		return;
 	}
 	bIsDead = true;
-
-	// 플레이어 정지
 	
-	// 6:00 원복
+	// 시계 정지
+	Clock->StopClock();
+	
+	// 플레이어 정지
+	PC->DisableInput(PC);
+	if (ACharacter* Character = Cast<ACharacter>(PC->GetPawn()))
+	{
+		Character->GetCharacterMovement()->DisableMovement();
+	}
+	
+	// 방송
 	OnPlayerDied.Broadcast(PC);
+	
+	// 원복
+	GetWorld()->GetTimerManager().SetTimer(
+		RespawnTimer, this, &UHotelPhaseSubsystem::RestoreDayAfterDeath, 3.f, false);
+}
+
+void UHotelPhaseSubsystem::RestoreDayAfterDeath()
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	
+	if (!bIsDead || !PC)
+	{
+		return;
+	}
+	PC->EnableInput(PC);
+	if (ACharacter* Character = Cast<ACharacter>(PC->GetPawn()))
+	{
+		Character->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	}
+	bIsDead = false;
+	
+	StartDay();
 }

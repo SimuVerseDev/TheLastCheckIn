@@ -79,7 +79,7 @@ public:
 	/*
 	Die -> Respawn
 	*/
-	UPROPERTY(BlueprintAssignable, Category = "ChaseDoll")
+	UPROPERTY(BlueprintAssignable, Category = "Game|Phase")
 	FOnPlayerDied OnPlayerDied;
 
 	UFUNCTION()

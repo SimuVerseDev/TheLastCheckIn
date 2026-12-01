@@ -210,8 +210,8 @@ void AChaseDoll::PlayCatchSequence()
 	Settings.bPauseAtEnd = true;
 
 	ALevelSequenceActor* SequenceActor = nullptr;
-	ULevelSequencePlayer* SequencePlayer = ULevelSequencePlayer::CreateLevelSequencePlayer(GetWorld(), CatchSequence, Settings, SequenceActor);
-	if (!SequencePlayer || !SequenceActor)
+	CatchSequencePlayer = ULevelSequencePlayer::CreateLevelSequencePlayer(GetWorld(), CatchSequence, Settings, SequenceActor);
+	if (!CatchSequencePlayer || !SequenceActor)
 	{
 		HandleCatchSequenceFinished();
 		return;
@@ -226,19 +226,32 @@ void AChaseDoll::PlayCatchSequence()
 		Data->TransformOrigin = FTransform(CamYaw, CamLoc);
 	}
 
-	SequencePlayer->OnFinished.AddDynamic(this, &AChaseDoll::HandleCatchSequenceFinished);
-	SequencePlayer->Play();
+	CatchSequencePlayer->OnFinished.AddDynamic(this, &AChaseDoll::HandleCatchSequenceFinished);
+	CatchSequencePlayer->Play();
 }
 
 void AChaseDoll::HandleCatchSequenceFinished()
 {
 	OnCaughtPlayer();
-	
 	/*
 	GetController()는 인형 자신의 컨트롤러를 돌려주기때문에 (this, 0)으로
 	*/
 	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
-	if (Phase && PC)
+	if (!PC)
+	{
+		return;
+	}
+	PC->SetIgnoreMoveInput(false);
+	PC->SetIgnoreLookInput(false);
+
+	// 끝 프레임에 멈춘 시퀀스 해제 → 카메라·플레이어 숨김 원래대로
+	if (CatchSequencePlayer)
+	{
+		CatchSequencePlayer->Stop();
+		CatchSequencePlayer = nullptr;
+	}
+
+	if (Phase)
 	{
 		Phase->NotifyPlayerDied(PC);
 	}
