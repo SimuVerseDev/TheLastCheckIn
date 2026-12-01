@@ -287,6 +287,11 @@ void UGuestParty::CancelVisitAfterMovementFailure()
     }
 }
 
+void UGuestParty::CancelVisitForDayRestore()
+{
+    CancelVisitAfterMovementFailure();
+}
+
 bool UGuestParty::AllMembersInState(EGuestState RequiredState) const
 {
     const TArray<AGuestCharacter*> CurrentMembers = GetMembers();

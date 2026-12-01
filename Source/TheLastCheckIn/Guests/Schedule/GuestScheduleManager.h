@@ -13,6 +13,7 @@ class UGuestParty;
 class ABuffetStation;
 class ADiningSeat;
 class UFoodDefinition;
+class APlayerController;
 
 struct FGuestDinnerPlan
 {
@@ -163,6 +164,9 @@ private:
 
     UFUNCTION()
     void HandlePartyCheckedIn(UGuestParty* Party);
+    
+    UFUNCTION()
+    void HandlePlayerDied(APlayerController* PC);
 
     // 식당 방문 진행과 석식 교대.
     void UpdateDining(double CurrentSeconds);

@@ -137,6 +137,8 @@ public:
     {
         bDinnerDepartureReserved = false;
     }
+    
+    void CancelVisitForDayRestore();
 
 private:
     bool AllMembersInState(EGuestState RequiredState) const;

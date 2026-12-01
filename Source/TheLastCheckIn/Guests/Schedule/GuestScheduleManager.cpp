@@ -9,6 +9,7 @@
 #include "Core/Economy/HotelEconomySubsystem.h"
 #include "Core/Reputation/HotelReputationSubsystem.h"
 #include "Core/GameFlow/HotelPhaseSettings.h"
+#include "Core/GameFlow/HotelPhaseSubsystem.h"
 #include "Guests/GuestCharacter.h"
 #include "Guests/Pool/GuestPoolManager.h"
 #include "Guests/Party/GuestParty.h"
@@ -52,6 +53,11 @@ void AGuestScheduleManager::BeginPlay()
     Clock->OnTimeAdvanced.AddUniqueDynamic(
         this,
         &AGuestScheduleManager::HandleTimeAdvanced);
+    
+    if (UHotelPhaseSubsystem* Phase = GetWorld()->GetSubsystem<UHotelPhaseSubsystem>())
+    {
+        Phase->OnPlayerDied.AddUniqueDynamic(this, &AGuestScheduleManager::HandlePlayerDied);
+    }
 
     TArray<AActor*> SpawnPoints;
     SpawnPoints.Add(SpawnPoint.Get());
@@ -75,6 +81,11 @@ void AGuestScheduleManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
         Clock->OnTimeAdvanced.RemoveDynamic(
             this,
             &AGuestScheduleManager::HandleTimeAdvanced);
+    }
+    
+    if (UHotelPhaseSubsystem* Phase = GetWorld()->GetSubsystem<UHotelPhaseSubsystem>())
+    {
+        Phase->OnPlayerDied.RemoveAll(this);
     }
 
     for (const TObjectPtr<UGuestParty>& Party : ActiveParties)
@@ -374,6 +385,37 @@ void AGuestScheduleManager::HandlePartyCheckedIn(UGuestParty* Party)
         */
         Economy->AddIncome(Room->GetBaseRoomRate() * Party->GetSize() * Multiplier);
     }
+}
+
+void AGuestScheduleManager::HandlePlayerDied(APlayerController* PC)
+{
+    const TArray<TObjectPtr<UGuestParty>> Parties = ActiveParties;
+
+    for (const TObjectPtr<UGuestParty>& Party : Parties)
+    {
+        if (!IsValid(Party.Get()))
+        {
+            continue;
+        }
+
+        Party->OnRoomAssigned.RemoveDynamic(
+            this,
+            &AGuestScheduleManager::HandlePartyRoomAssigned);
+        Party->OnCheckedIn.RemoveDynamic(
+            this,
+            &AGuestScheduleManager::HandlePartyCheckedIn);
+
+        // 객실 해제 + 구성원 풀 반환
+        Party->CancelVisitForDayRestore();
+    }
+
+    ActiveParties.Reset();
+    
+    ArrivalDayIndex = -1;
+    NextPartySize = 0;
+    DinnerPlans.Reset();
+    DinnerPlanDay = -1;
+    NextDinnerDepartureSeconds = 0.0;
 }
 
 // 식당 방문 진행과 조식 출발
