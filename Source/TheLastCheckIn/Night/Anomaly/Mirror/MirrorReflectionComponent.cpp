@@ -26,6 +26,12 @@ UMirrorReflectionComponent::UMirrorReflectionComponent()
 	// 거울 뒤쪽은 찍지 않음 (r.AllowGlobalClipPlane=True 필요)
 	bEnableClipPlane = true;
 
+	// 실내 거울에는 보이지 않거나 티가 적은데 비싼 효과는 끈다
+	// 볼류메트릭 구름은 캡처에 이전 프레임 기록이 없어 매번 처음부터 계산하므로 특히 비싸다
+	ShowFlags.SetCloud(false);
+	ShowFlags.SetVolumetricFog(false);
+	ShowFlags.SetDynamicShadows(false);
+
 	// 위치/회전은 매 프레임 월드 기준으로 직접 지정
 	SetUsingAbsoluteLocation(true);
 	SetUsingAbsoluteRotation(true);
@@ -120,6 +126,21 @@ bool UMirrorReflectionComponent::IsSurfaceVisible() const
 	return VisibilityTimeout <= 0.0f || MirrorSurface->WasRecentlyRendered(VisibilityTimeout);
 }
 
+bool UMirrorReflectionComponent::IsCameraInCaptureRange(const FVector& CameraLocation) const
+{
+	const FVector PlanePoint = MirrorPlane->GetComponentLocation();
+
+	// 바닥에 가려 안 보이는 위·아래층 거울도 WasRecentlyRendered가 참일 수 있어 높이로 한 번 더 거른다
+	if (MaxCaptureHeightDifference > 0.0f
+		&& FMath::Abs(CameraLocation.Z - PlanePoint.Z) > MaxCaptureHeightDifference)
+	{
+		return false;
+	}
+
+	return MaxCaptureDistance <= 0.0f
+		|| FVector::DistSquared(CameraLocation, PlanePoint) <= FMath::Square(MaxCaptureDistance);
+}
+
 bool UMirrorReflectionComponent::UpdateCaptureTransform()
 {
 	const APlayerCameraManager* CameraManager = UGameplayStatics::GetPlayerCameraManager(this, 0);
@@ -129,6 +150,11 @@ bool UMirrorReflectionComponent::UpdateCaptureTransform()
 	}
 
 	const FMinimalViewInfo& View = CameraManager->GetCameraCacheView();
+	if (!IsCameraInCaptureRange(View.Location))
+	{
+		return false;
+	}
+
 	const FVector PlanePoint = MirrorPlane->GetComponentLocation();
 	const FVector PlaneNormal = MirrorPlane->GetForwardVector();
 
