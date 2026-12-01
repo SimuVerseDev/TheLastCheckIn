@@ -6,6 +6,7 @@
 #include "GuestAIController.generated.h"
 
 class UBrainComponent;
+class UGuestYieldComponent;
 
 UCLASS()
 class THELASTCHECKIN_API AGuestAIController : public AAIController
@@ -38,6 +39,11 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+	
+	// 이동 중 손님끼리 막혔을 때 비켜서기를 처리한다.
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UGuestYieldComponent> YieldComponent;
+	
 	// 이동 중에만 주기적으로 도착 직전 정체를 확인한다.
 	void CheckFinalApproach();
 

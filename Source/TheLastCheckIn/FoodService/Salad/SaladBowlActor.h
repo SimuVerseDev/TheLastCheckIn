@@ -8,6 +8,7 @@
 class AFoodItemActor;
 class UFoodDefinition;
 class UPrimitiveComponent;
+class AServingDishActor;
 
 // 그릇에 넣을 수 있는 재료와, 넣었을 때 보여줄 그릇 안 메시 컴포넌트
 USTRUCT(BlueprintType)
@@ -76,6 +77,21 @@ public:
 protected:
 	virtual void BeginPlay() override;
 
+    // 완성 샐러드를 담아 꺼낼 서빙용 그릇.
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Food|Salad|Serving")
+    TSubclassOf<AServingDishActor> ServingDishClass;
+
+    // 완성 샐러드 음식 데이터.
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Food|Salad|Serving")
+    TObjectPtr<UFoodDefinition> CompletedFood;
+
+    // 조립용 볼을 기준으로 완성 그릇이 나오는 위치.
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Food|Salad|Serving")
+    FTransform ServingTransform = FTransform(
+        FRotator::ZeroRotator,
+        FVector(0.0, 0.0, 50.0),
+        FVector::OneVector);
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Food|Salad")
 	TArray<FSaladBowlIngredient> Ingredients;
 
@@ -91,6 +107,9 @@ protected:
 	FText AddPrompt = NSLOCTEXT("Food", "AddToSaladBowl", "그릇에 넣기");
 
 private:
+    bool CanTakeCompletedSalad(AActor* Interactor) const;
+    bool TryTakeCompletedSalad(AActor* Interactor);
+
 	// 손에 직접 든 음식 (접시째 든 경우는 제외)
 	static AFoodItemActor* FindHeldFood(const AActor* Interactor);
 

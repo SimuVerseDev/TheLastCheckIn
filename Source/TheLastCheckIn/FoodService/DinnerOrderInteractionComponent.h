@@ -54,10 +54,10 @@ protected:
         meta = (ClampMin = "0.01", Units = "s"))
     float CameraBlendTime = 0.4f;
 
-    // 카메라 전환이 끝난 뒤 손님을 바라보는 시간.
+    // 카메라 전환 후 주문 대사를 표시하는 시간. 월드 시간 기준이다.
     UPROPERTY(EditAnywhere, Category = "Food|Order|Camera",
         meta = (ClampMin = "0.1", Units = "s"))
-    float OrderViewDuration = 3.0f;
+    float OrderViewDuration = 1.5f;
 
 private:
     enum class EOrderCameraStage : uint8

@@ -6,6 +6,7 @@
 #include "FoodService/Placement/FoodPlacement.h"
 #include "FoodService/Placement/FoodSnapSlotComponent.h"
 #include "FoodService/Pool/FoodPoolSubsystem.h"
+#include "FoodService/Data/FoodDefinition.h"
 
 AFoodPlateActor::AFoodPlateActor()
 {
@@ -102,6 +103,25 @@ int32 AFoodPlateActor::GetFoodCount() const
 
 UFoodSnapSlotComponent* AFoodPlateActor::FindEmptySlot(const AFoodItemActor* Food) const
 {
+    if (!IsValid(Food))
+    {
+        return nullptr;
+    }
+
+    UFoodDefinition* Definition = Food->GetFoodDefinition();
+
+    if (!IsValid(Definition))
+    {
+        return nullptr;
+    }
+
+    // 허용 목록이 설정되어 있으면 등록된 음식만 받는다.
+    if (!AllowedFoods.IsEmpty() && !AllowedFoods.Contains(Definition))
+    {
+        return nullptr;
+    }
+
+    // 음식 상태가 맞고 비어 있는 슬롯을 찾는다.
     for (const TObjectPtr<UFoodSnapSlotComponent>& Slot : FoodSlots)
     {
         if (IsValid(Slot.Get()) && Slot->CanAccept(Food))
@@ -109,9 +129,9 @@ UFoodSnapSlotComponent* AFoodPlateActor::FindEmptySlot(const AFoodItemActor* Foo
             return Slot.Get();
         }
     }
+
     return nullptr;
 }
-
 bool AFoodPlateActor::CanInteractWhileCarrying_Implementation(AActor* Interactor) const
 {
     return CanInteract_Implementation(Interactor);
@@ -179,7 +199,8 @@ void AFoodPlateActor::ClearFood()
     }
 }
 
-void AFoodPlateActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
+void AFoodPlateActor::EndPlay(
+    const EEndPlayReason::Type EndPlayReason)
 {
     if (bGuestOwned)
     {

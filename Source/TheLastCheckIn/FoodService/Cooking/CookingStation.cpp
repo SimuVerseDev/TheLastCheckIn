@@ -56,7 +56,7 @@ void ACookingStation::EndPlay(const EEndPlayReason::Type EndPlayReason)
     Super::EndPlay(EndPlayReason);
 }
 
-// E키: 들고 있는 재료를 놓고 조리를 시작한다.
+// E키: 허용된 재료를 놓고 조리를 시작한다.
 bool ACookingStation::CanInteract_Implementation(AActor* Interactor) const
 {
     if (!GetWorld()
@@ -66,8 +66,28 @@ bool ACookingStation::CanInteract_Implementation(AActor* Interactor) const
         return false;
     }
 
-    return CookingSlot->CanAccept(
-        FoodPlacement::GetHeldFood(Interactor));
+    AFoodItemActor* Food = FoodPlacement::GetHeldFood(Interactor);
+
+    if (!IsValid(Food))
+    {
+        return false;
+    }
+
+    UFoodDefinition* Definition = Food->GetFoodDefinition();
+
+    if (!IsValid(Definition))
+    {
+        return false;
+    }
+
+    // 허용 목록이 설정되어 있으면 등록된 음식만 받는다.
+    if (!AllowedFoods.IsEmpty() && !AllowedFoods.Contains(Definition))
+    {
+        return false;
+    }
+
+    // 슬롯의 빈자리와 기존 조리 상태 조건도 함께 확인한다.
+    return CookingSlot->CanAccept(Food);
 }
 
 bool ACookingStation::CanInteractWhileCarrying_Implementation(AActor* Interactor) const

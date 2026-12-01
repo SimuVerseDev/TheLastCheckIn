@@ -30,6 +30,16 @@ public:
         const FGuid& StayId,
         const FGuid& VisitId);
 
+    // 제공한 음식을 기록하고 주문과 일치하는지 판정한다.
+    bool TryMarkServed(
+        const FGuid& OrderId,
+        AGuestCharacter* Guest,
+        const FGuid& StayId,
+        const FGuid& VisitId,
+        UFoodDefinition* ServedFood,
+        double CurrentSeconds,
+        FFoodOrderRecord& OutOrder);
+
     void CancelOrder(const FGuid& OrderId, EFoodOrderCancelReason Reason);
 
     // 주문 조회와 UI 갱신.
