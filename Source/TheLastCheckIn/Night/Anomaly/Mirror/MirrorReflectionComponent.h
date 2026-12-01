@@ -52,6 +52,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Mirror|Quality", meta=(ClampMin="0.0"))
 	float VisibilityTimeout = 0.2f;
 
+	// 카메라가 거울면에서 이 거리(cm)보다 멀면 캡처를 쉰다 (0 = 제한 없음)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Mirror|Quality", meta=(ClampMin="0.0", Units="cm"))
+	float MaxCaptureDistance = 1500.0f;
+
+	// 카메라와 거울면의 높이 차가 이보다 크면 다른 층으로 보고 캡처를 쉰다 (0 = 제한 없음)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Mirror|Quality", meta=(ClampMin="0.0", Units="cm"))
+	float MaxCaptureHeightDifference = 250.0f;
+
 	// 유리 머티리얼에서 반사 텍스처를 받는 파라미터 이름
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Mirror")
 	FName TextureParameterName = TEXT("ReflectionTexture");
@@ -67,6 +75,7 @@ private:
 	bool UpdateCaptureTransform();
 	void UpdateRenderTargetSize();
 	bool IsSurfaceVisible() const;
+	bool IsCameraInCaptureRange(const FVector& CameraLocation) const;
 
 	UPROPERTY(Transient)
 	TObjectPtr<USceneComponent> MirrorPlane;
