@@ -56,6 +56,7 @@ private:
 	void HandleTimeAdvanced(double PreviousSeconds, double CurrentSeconds);
 
 	void FinishDespawn();
+	void FinishTimedDespawn();
 	void SetBlackout(bool bOn, float FadeTime);
 	void SpawnBehindPlayer();
 	bool FindSpawnPoint(FVector& OutLocation) const;
