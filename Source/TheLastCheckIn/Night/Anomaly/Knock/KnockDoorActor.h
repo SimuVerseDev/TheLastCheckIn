@@ -9,6 +9,8 @@ class USoundBase;
 class ARoomActor;
 class AKnockDoorActor;
 class AHorseshoeActor;
+class USphereComponent;
+class UStaticMeshComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FKnockDoorHorseshoePlaced, AKnockDoorActor*, Door); // 말발굽 놓기 감지
 
@@ -43,12 +45,11 @@ public:
 	void StopKnock();
 
 	UFUNCTION(BlueprintCallable, Category="Night|Knock")
-	void SetAwaitingHorseshoe(bool bInAwaiting)
-	{
-		bAwaitingHorseshoe = bInAwaiting;
-	}
+	void SetAwaitingHorseshoe(bool bInAwaiting);
 
 	bool TryPlaceHorseshoe(AHorseshoeActor* Horseshoe);
+	bool CanAcceptHorseshoe(const AHorseshoeActor* Horseshoe) const;
+	void SetGhostVisible(bool bVisible);
 
 	UFUNCTION(BlueprintPure, Category="Night|Knock")
 	bool CanOpen() const
@@ -65,6 +66,16 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	TObjectPtr<USceneComponent> DropPoint;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+	TObjectPtr<UStaticMeshComponent> DropPreview;
+
+#if WITH_EDITORONLY_DATA
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<USphereComponent> DropRadiusPreview;
+#endif
+
+	virtual void OnConstruction(const FTransform& Transform) override;
 
 	/*
 	CCTV실·직원실 = true, 객실 = false
@@ -84,6 +95,13 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Night|Knock", meta=(ClampMin="10", Units="cm"))
 	float DropRadius = 100.0f;
 
+	UPROPERTY(EditAnywhere, Category="Night|Knock", meta=(ClampMin="10", Units="cm"))
+	float DropHeight = 200.0f;
+
 private:
+	bool IsPlaceableDoor() const;
+
 	bool bAwaitingHorseshoe = false;
+
+	TWeakObjectPtr<AHorseshoeActor> PlacedHorseshoe;
 };

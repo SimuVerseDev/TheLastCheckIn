@@ -94,8 +94,13 @@ void AChaseDoll::TickChasing()
 
 	if (FVector::Dist(GetActorLocation(), Player->GetActorLocation()) <= CatchDistance)
 	{
-		Catch();
-		return;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(ChaseDollCatch), false, this);
+		Params.AddIgnoredActor(Player);
+		if (!GetWorld()->LineTraceTestByChannel(GetActorLocation(), Player->GetActorLocation(), ECC_Visibility, Params))
+		{
+			Catch();
+			return;
+		}
 	}
 	MoveToPlayer(CatchDistance * 0.5f);
 }

@@ -27,11 +27,17 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void NotifyPickedUp(AActor* InCarrier) override;
 	virtual void NotifyReleased(bool bThrown) override;
 
 private:
 	UFUNCTION()
 	void HandleDayStarted(int32 Day);
 
+	void UpdateDoorGhosts();
+	void HideDoorGhosts();
+
 	bool bUsed = false;
+
+	FTimerHandle GhostTimer;
 };

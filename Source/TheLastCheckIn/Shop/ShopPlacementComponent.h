@@ -74,6 +74,7 @@ private:
 	TObjectPtr<UStaticMeshComponent> BellPreviewClapper;
 	void UpdateBellPreview();
 	void CloseBellView();
+	bool PurchaseToHand(APlayerController* PC, UUserWidget* ShopToClose, FText& Error);
 	TWeakObjectPtr<APawn> PlacementPawn;
 	TSharedPtr<class IInputProcessor> PlacementInput;
 	TWeakObjectPtr<UShopPlacedProductComponent> HoldCandidate;

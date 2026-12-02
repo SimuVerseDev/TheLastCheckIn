@@ -26,6 +26,7 @@ void AChaseDollSpawner::BeginPlay()
 	if (Phase)
 	{
 		Phase->OnPlayerDied.AddDynamic(this, &ThisClass::HandleDollCaught);
+		Phase->OnPhaseChanged.AddDynamic(this, &ThisClass::HandlePhaseChanged);
 	}
 }
 
@@ -110,10 +111,20 @@ bool AChaseDollSpawner::FindSpawnPoint(FVector& OutLocation) const
 
 void AChaseDollSpawner::DespawnDoll()
 {
-	if (!IsValid(SpawnedDoll)) return;
+	if (!IsValid(SpawnedDoll) || GetWorldTimerManager().IsTimerActive(BlackoutTimer)) return;
 
 	SetBlackout(true, 0.05f);
-	GetWorldTimerManager().SetTimer(BlackoutTimer, this, &AChaseDollSpawner::FinishDespawn, 0.3f, false);
+	GetWorldTimerManager().SetTimer(BlackoutTimer, this, &AChaseDollSpawner::FinishTimedDespawn, 0.3f, false);
+}
+
+void AChaseDollSpawner::FinishTimedDespawn()
+{
+	if (IsValid(SpawnedDoll) && SpawnedDoll->GetState() == EChaseDollState::Caught)
+	{
+		SetBlackout(false, 0.3f);
+		return;
+	}
+	FinishDespawn();
 }
 
 void AChaseDollSpawner::HandleDollCaught(APlayerController* PC)
@@ -159,6 +170,14 @@ void AChaseDollSpawner::HandleTimeAdvanced(double PreviousSeconds, double Curren
 	{
 		DespawnDoll();
 	}
+}
+
+void AChaseDollSpawner::HandlePhaseChanged(EHotelPhase OldPhase, EHotelPhase NewPhase)
+{
+	if (NewPhase == EHotelPhase::Night || !IsValid(SpawnedDoll) || SpawnedDoll->GetState() == EChaseDollState::Caught) return;
+
+	GetWorldTimerManager().ClearTimer(BlackoutTimer);
+	FinishDespawn();
 }
 
 void AChaseDollSpawner::SetBlackout(bool bOn, float FadeTime)

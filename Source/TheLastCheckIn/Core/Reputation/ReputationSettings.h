@@ -60,6 +60,7 @@ public:
 		{EReputationReason::PossessionCleared, 25},
 		{EReputationReason::NormalGuestAttacked, -50},
 		{EReputationReason::LightAnomalyResolved, 30},
+		{EReputationReason::HorseshoeWrongDoor, -10},
 		{EReputationReason::DinnerServedCorrectly, 5},
 		{EReputationReason::DinnerWrongFoodServed, -5},
 		{EReputationReason::DinnerOrderNotTaken, -10},
