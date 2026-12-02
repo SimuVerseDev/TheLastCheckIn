@@ -24,6 +24,7 @@ AKnockDoorActor::AKnockDoorActor()
 	DropPreview->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	DropPreview->SetHiddenInGame(true);
 	DropPreview->bIsEditorOnly = true;
+	DropPreview->SetRelativeScale3D(FVector(0.15f));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> HorseshoeMesh(
 		TEXT("/Game/Design/Assets/InteractiveProps/horseshoe/StaticMeshes/horseshoe.horseshoe"));
 	if (HorseshoeMesh.Succeeded())

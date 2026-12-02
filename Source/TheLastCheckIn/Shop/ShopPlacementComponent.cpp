@@ -352,7 +352,7 @@ bool UShopPlacementComponent::PurchaseAndPlace(
 	UStaticMesh* PreviewMesh =
 		bBellPlacement ? nullptr : Product.PreviewMesh.Get();
 
-	if (!CreatePreview(PreviewMesh, FVector(Product.Scale))
+	if (!CreatePreview(PreviewMesh, Purchase->GetPendingSpawnScale())
 		|| !OpenControls())
 	{
 		CancelPlacement();

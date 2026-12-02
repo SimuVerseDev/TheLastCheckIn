@@ -26,6 +26,7 @@ public:
 	UFUNCTION(BlueprintPure, Category="Shop") FName GetPendingProductId() const { return PendingId; }
 	UFUNCTION(BlueprintPure, Category="Shop") int32 GetReservedPrice() const { return bPending ? PendingProduct.Price : 0; }
 	const FShopProductRow& GetPendingProduct() const { return PendingProduct; }
+	FVector GetPendingSpawnScale() const;
 	UPROPERTY(BlueprintAssignable, Category="Shop") FShopPurchaseConfirmed OnPurchaseConfirmed;
 	bool ConfirmBellPurchase(
 	UBellBoardPlacementComponent* Board,

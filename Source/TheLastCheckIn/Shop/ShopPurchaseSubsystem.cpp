@@ -20,6 +20,22 @@ void UShopPurchaseSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
+FVector UShopPurchaseSubsystem::GetPendingSpawnScale() const
+{
+	FVector BaseScale = FVector::OneVector;
+	if (PendingClass)
+	{
+		if (const AActor* Default = PendingClass->GetDefaultObject<AActor>())
+		{
+			if (const USceneComponent* Root = Default->GetRootComponent())
+			{
+				BaseScale = Root->GetRelativeScale3D();
+			}
+		}
+	}
+	return BaseScale * PendingProduct.Scale;
+}
+
 void UShopPurchaseSubsystem::ClearPending()
 {
 	bPending = false;
@@ -113,7 +129,7 @@ AActor* UShopPurchaseSubsystem::ConfirmPurchase(const FTransform& Transform, FTe
 		if (!Transform.ContainsNaN() && Transform.IsValid())
 		{
 			FTransform Placement = Transform;
-			Placement.SetScale3D(FVector(PendingProduct.Scale));
+			Placement.SetScale3D(GetPendingSpawnScale());
 			FActorSpawnParameters Params;
 			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
 			// Keep runtime purchases in the persistent level, independent of the read-only gameplay sublevel.
