@@ -109,7 +109,7 @@ bool UShopPurchaseSubsystem::CancelPurchase()
 	return true;
 }
 
-AActor* UShopPurchaseSubsystem::ConfirmPurchase(const FTransform& Transform, FText& Error)
+AActor* UShopPurchaseSubsystem::ConfirmPurchase(const FTransform& Transform, FText& Error, bool bAlwaysSpawn)
 {
 	Error = FText::GetEmpty();
 	if (bChanging || !bPending) return nullptr;
@@ -131,7 +131,9 @@ AActor* UShopPurchaseSubsystem::ConfirmPurchase(const FTransform& Transform, FTe
 			FTransform Placement = Transform;
 			Placement.SetScale3D(FVector(PendingProduct.Scale));
 			FActorSpawnParameters Params;
-			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
+			Params.SpawnCollisionHandlingOverride = bAlwaysSpawn
+				? ESpawnActorCollisionHandlingMethod::AlwaysSpawn
+				: ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
 			// Keep runtime purchases in the persistent level, independent of the read-only gameplay sublevel.
 			Params.OverrideLevel = GetWorld()->PersistentLevel;
 			Params.bDeferConstruction = true;

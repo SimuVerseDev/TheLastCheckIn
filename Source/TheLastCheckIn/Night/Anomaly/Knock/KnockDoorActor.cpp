@@ -81,8 +81,8 @@ bool AKnockDoorActor::CanAcceptHorseshoe(const AHorseshoeActor* Horseshoe) const
 	{
 		return false;
 	}
-	const float DistSq = FVector::DistSquared(Horseshoe->GetActorLocation(), DropPoint->GetComponentLocation());
-	return DistSq <= FMath::Square(DropRadius);
+	const FVector Offset = Horseshoe->GetActorLocation() - DropPoint->GetComponentLocation();
+	return Offset.SizeSquared2D() <= FMath::Square(DropRadius) && FMath::Abs(Offset.Z) <= DropHeight;
 }
 
 bool AKnockDoorActor::IsOpen() const

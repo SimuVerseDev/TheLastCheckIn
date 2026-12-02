@@ -95,6 +95,9 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Night|Knock", meta=(ClampMin="10", Units="cm"))
 	float DropRadius = 100.0f;
 
+	UPROPERTY(EditAnywhere, Category="Night|Knock", meta=(ClampMin="10", Units="cm"))
+	float DropHeight = 200.0f;
+
 private:
 	bool IsPlaceableDoor() const;
 

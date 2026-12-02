@@ -30,6 +30,9 @@
 #include "GameFramework/PawnMovementComponent.h"
 #include "Engine/DataTable.h"
 #include "EngineUtils.h"
+#include "Night/Anomaly/Knock/HorseshoeActor.h"
+#include "Housekeeping/Core/Carry/HKCarryComponent.h"
+#include "Core/Interaction/Interactable.h"
 
 namespace
 {
@@ -340,6 +343,11 @@ bool UShopPlacementComponent::PurchaseAndPlace(
 	if (!Purchase || !Purchase->BeginPurchase(Table, ProductId, Error))
 	{
 		return false;
+	}
+
+	if (!bWantsBell && Purchase->GetPendingClass() && Purchase->GetPendingClass()->IsChildOf<AHorseshoeActor>())
+	{
+		return PurchaseToHand(PC, ShopToClose, Error);
 	}
 
 	bOwnsPurchase = true;
@@ -753,6 +761,37 @@ bool UShopPlacementComponent::ConfirmPlacement()
 	}
 	ClosePlacement();
 	return Product != nullptr;
+}
+
+bool UShopPlacementComponent::PurchaseToHand(APlayerController* PC, UUserWidget* ShopToClose, FText& Error)
+{
+	FVector ViewLocation;
+	FRotator ViewRotation;
+	PC->GetPlayerViewPoint(ViewLocation, ViewRotation);
+	const FTransform SpawnTransform(FRotator(0.0f, ViewRotation.Yaw, 0.0f), ViewLocation + ViewRotation.Vector() * 80.0f);
+
+	AActor* Product = Purchase->ConfirmPurchase(SpawnTransform, Error, true);
+	if (!Product)
+	{
+		return false;
+	}
+
+	if (auto* Desktop = Cast<UDesktopWidget>(ShopToClose))
+	{
+		Desktop->CloseDesktop();
+	}
+	else if (ShopToClose)
+	{
+		ShopToClose->RemoveFromParent();
+	}
+
+	APawn* Pawn = PC->GetPawn();
+	const UHKCarryComponent* Carry = Pawn ? Pawn->FindComponentByClass<UHKCarryComponent>() : nullptr;
+	if (Carry && !Carry->IsCarrying() && Product->Implements<UInteractable>())
+	{
+		IInteractable::Execute_Use(Product, Pawn);
+	}
+	return true;
 }
 
 void UShopPlacementComponent::CancelPlacement()

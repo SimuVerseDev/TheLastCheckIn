@@ -20,13 +20,14 @@ public:
 	virtual void Deinitialize() override;
 	UFUNCTION(BlueprintCallable, Category="Shop") bool BeginPurchase(UDataTable* Table, FName ProductId, FText& Error);
 	// Caller supplies a validated placement transform. Failure cancels and refunds the reservation.
-	UFUNCTION(BlueprintCallable, Category="Shop") AActor* ConfirmPurchase(const FTransform& Transform, FText& Error);
+	UFUNCTION(BlueprintCallable, Category="Shop") AActor* ConfirmPurchase(const FTransform& Transform, FText& Error, bool bAlwaysSpawn = false);
 	UFUNCTION(BlueprintCallable, Category="Shop") bool CancelPurchase();
 	UFUNCTION(BlueprintPure, Category="Shop") bool HasPendingPurchase() const { return bPending; }
 	UFUNCTION(BlueprintPure, Category="Shop") FName GetPendingProductId() const { return PendingId; }
 	UFUNCTION(BlueprintPure, Category="Shop") int32 GetReservedPrice() const { return bPending ? PendingProduct.Price : 0; }
 	const FShopProductRow& GetPendingProduct() const { return PendingProduct; }
 	FVector GetPendingSpawnScale() const;
+	UClass* GetPendingClass() const { return PendingClass; }
 	UPROPERTY(BlueprintAssignable, Category="Shop") FShopPurchaseConfirmed OnPurchaseConfirmed;
 	bool ConfirmBellPurchase(
 	UBellBoardPlacementComponent* Board,
