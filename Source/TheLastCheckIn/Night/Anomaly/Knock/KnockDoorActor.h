@@ -9,6 +9,8 @@ class USoundBase;
 class ARoomActor;
 class AKnockDoorActor;
 class AHorseshoeActor;
+class USphereComponent;
+class UStaticMeshComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FKnockDoorHorseshoePlaced, AKnockDoorActor*, Door); // 말발굽 놓기 감지
 
@@ -65,6 +67,16 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	TObjectPtr<USceneComponent> DropPoint;
+
+#if WITH_EDITORONLY_DATA
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<UStaticMeshComponent> DropPreview;
+
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<USphereComponent> DropRadiusPreview;
+#endif
+
+	virtual void OnConstruction(const FTransform& Transform) override;
 
 	/*
 	CCTV실·직원실 = true, 객실 = false

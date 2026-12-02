@@ -3,6 +3,8 @@
 #include "Components/AudioComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Rooms/RoomActor.h"
+#include "Components/SphereComponent.h"
+#include "UObject/ConstructorHelpers.h"
 
 AKnockDoorActor::AKnockDoorActor()
 {
@@ -15,6 +17,38 @@ AKnockDoorActor::AKnockDoorActor()
 	KnockAudio->SetupAttachment(GetRootComponent());
 	KnockAudio->bAutoActivate = false;
 	DropPoint->SetupAttachment(GetRootComponent());
+
+#if WITH_EDITORONLY_DATA
+	DropPreview = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DropPreview"));
+	DropPreview->SetupAttachment(DropPoint);
+	DropPreview->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	DropPreview->SetHiddenInGame(true);
+	DropPreview->bIsEditorOnly = true;
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HorseshoeMesh(
+		TEXT("/Game/Design/Assets/InteractiveProps/horseshoe/StaticMeshes/horseshoe.horseshoe"));
+	if (HorseshoeMesh.Succeeded())
+	{
+		DropPreview->SetStaticMesh(HorseshoeMesh.Object);
+	}
+
+	DropRadiusPreview = CreateDefaultSubobject<USphereComponent>(TEXT("DropRadiusPreview"));
+	DropRadiusPreview->SetupAttachment(DropPoint);
+	DropRadiusPreview->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	DropRadiusPreview->SetHiddenInGame(true);
+	DropRadiusPreview->bIsEditorOnly = true;
+	DropRadiusPreview->ShapeColor = FColor::Green;
+#endif
+}
+
+void AKnockDoorActor::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+#if WITH_EDITORONLY_DATA
+	if (DropRadiusPreview)
+	{
+		DropRadiusPreview->SetSphereRadius(DropRadius);
+	}
+#endif
 }
 
 bool AKnockDoorActor::IsOpen() const
