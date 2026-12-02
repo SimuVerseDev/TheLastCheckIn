@@ -11,6 +11,8 @@ class UFoodDefinition;
 class UFoodSnapSlotComponent;
 class USceneComponent;
 class UStaticMeshComponent;
+class USoundBase;
+class USoundAttenuation;
 
 // 원재료 → 손질본 규칙
 USTRUCT(BlueprintType)
@@ -71,6 +73,14 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> BoardMesh;
+
+	// 재료 손질에 성공했을 때 도마 위치에서 한 번 재생한다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Food|Audio")
+	TObjectPtr<USoundBase> CutSound;
+
+	// 칼소리의 거리 감쇠 설정.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Food|Audio")
+	TObjectPtr<USoundAttenuation> CutSoundAttenuation;
 
 	// 도마 위 음식을 바라봐도 도마가 선택되도록 감싸는 범위
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")

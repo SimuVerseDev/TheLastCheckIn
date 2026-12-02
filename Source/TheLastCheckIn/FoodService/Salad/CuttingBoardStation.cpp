@@ -1,6 +1,9 @@
 #include "FoodService/Salad/CuttingBoardStation.h"
 
 #include "Components/BoxComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
+#include "Sound/SoundAttenuation.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/OverlapResult.h"
@@ -243,6 +246,15 @@ void ACuttingBoardStation::CutCurrentFood()
 	{
 		// 슬롯 배치에 실패하면 도마 위에 떨어뜨려 플레이어가 직접 집을 수 있게 한다.
 		CutFood->GetMesh()->SetSimulatePhysics(true);
+	}
+
+	// 손질본 생성과 원재료 반환에 성공한 경우에만 소리를 낸다.
+	if (IsValid(CutSound.Get()))
+	{
+		UGameplayStatics::PlaySoundAtLocation(
+			this, CutSound.Get(), CutSlot->GetComponentLocation(),
+			FRotator::ZeroRotator, 1.0f, 1.0f, 0.0f,
+			CutSoundAttenuation.Get());
 	}
 
 	OnFoodCut.Broadcast(CutFood);
