@@ -5,6 +5,7 @@
 #include "FoodDefinition.generated.h"
 
 class UStaticMesh;
+class USoundBase;
 
 UENUM(BlueprintType)
 enum class EFoodCookState : uint8
@@ -42,6 +43,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Food|Cooking",
         meta = (ClampMin = "0.1", Units = "min"))
     float CookingGameMinutes = 5.0f;
+
+    // 조리 중 반복 재생할 소리. 지정하지 않으면 소리 없이 조리한다.
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Food|Audio")
+    TObjectPtr<USoundBase> CookingLoopSound;
 
     // 조리할 때 음식을 놓는 방향. 세워진 식빵은 Roll을 90도로 설정해 눕힌다.
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Food|Cooking")

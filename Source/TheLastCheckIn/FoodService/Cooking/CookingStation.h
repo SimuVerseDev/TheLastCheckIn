@@ -11,6 +11,7 @@ class UStaticMeshComponent;
 class UFoodSnapSlotComponent;
 class UFoodDefinition;
 class APlayerController;
+class UAudioComponent;
 
 UCLASS()
 class THELASTCHECKIN_API ACookingStation
@@ -51,6 +52,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Food|Cooking")
 	TObjectPtr<UFoodSnapSlotComponent> CookingSlot;
+
+	// 조리 슬롯에서 재생하며, 조리가 끝나면 정지하고 다음 음식에 재사용한다.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UAudioComponent> CookingAudio;
 	
 	// 이 조리대에서 구울 수 있는 음식. 비어 있으면 음식 종류를 제한하지 않는다.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Food|Cooking")
