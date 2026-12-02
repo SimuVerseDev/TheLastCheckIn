@@ -5,6 +5,8 @@
 #include "Rooms/RoomActor.h"
 #include "Components/SphereComponent.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Materials/MaterialInterface.h"
+#include "Core/Reputation/HotelReputationSubsystem.h"
 
 AKnockDoorActor::AKnockDoorActor()
 {
@@ -29,6 +31,12 @@ AKnockDoorActor::AKnockDoorActor()
 	if (HorseshoeMesh.Succeeded())
 	{
 		DropPreview->SetStaticMesh(HorseshoeMesh.Object);
+	}
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GhostMaterial(
+		TEXT("/Game/Night/_BP/Knock/M_HorseshoeGhost.M_HorseshoeGhost"));
+	if (GhostMaterial.Succeeded())
+	{
+		DropPreview->SetMaterial(0, GhostMaterial.Object);
 	}
 
 #if WITH_EDITORONLY_DATA
@@ -55,7 +63,26 @@ void AKnockDoorActor::OnConstruction(const FTransform& Transform)
 void AKnockDoorActor::SetAwaitingHorseshoe(bool bInAwaiting)
 {
 	bAwaitingHorseshoe = bInAwaiting;
-	DropPreview->SetHiddenInGame(!bInAwaiting);
+}
+
+void AKnockDoorActor::SetGhostVisible(bool bVisible)
+{
+	DropPreview->SetHiddenInGame(!bVisible);
+}
+
+bool AKnockDoorActor::IsPlaceableDoor() const
+{
+	return bCanOpen ? !LinkedDoor.IsNull() : Room != nullptr;
+}
+
+bool AKnockDoorActor::CanAcceptHorseshoe(const AHorseshoeActor* Horseshoe) const
+{
+	if (!IsValid(Horseshoe) || Horseshoe->IsUsed() || PlacedHorseshoe.IsValid() || !IsPlaceableDoor())
+	{
+		return false;
+	}
+	const float DistSq = FVector::DistSquared(Horseshoe->GetActorLocation(), DropPoint->GetComponentLocation());
+	return DistSq <= FMath::Square(DropRadius);
 }
 
 bool AKnockDoorActor::IsOpen() const
@@ -89,20 +116,25 @@ void AKnockDoorActor::StopKnock()
 
 bool AKnockDoorActor::TryPlaceHorseshoe(AHorseshoeActor* Horseshoe)
 {
-	if (!bAwaitingHorseshoe || !IsValid(Horseshoe) || Horseshoe->IsUsed())
-	{
-		return false;
-	}
-	const float DistSq = FVector::DistSquared(Horseshoe->GetActorLocation(), DropPoint->GetComponentLocation());
-	if (DistSq > FMath::Square(DropRadius))
+	if (!CanAcceptHorseshoe(Horseshoe))
 	{
 		return false;
 	}
 
-	// fix
 	Horseshoe->GetMesh()->SetSimulatePhysics(false);
 	Horseshoe->SetActorLocationAndRotation(DropPoint->GetComponentLocation(), DropPoint->GetComponentRotation());
 	Horseshoe->MarkUsed();
+	PlacedHorseshoe = Horseshoe;
+	SetGhostVisible(false);
+
+	if (!bAwaitingHorseshoe)
+	{
+		if (UHotelReputationSubsystem* Reputation = GetWorld()->GetSubsystem<UHotelReputationSubsystem>())
+		{
+			Reputation->AddReputation(EReputationReason::HorseshoeWrongDoor);
+		}
+		return true;
+	}
 
 	SetAwaitingHorseshoe(false);
 	StopKnock();

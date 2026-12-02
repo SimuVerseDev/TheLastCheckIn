@@ -48,6 +48,8 @@ public:
 	void SetAwaitingHorseshoe(bool bInAwaiting);
 
 	bool TryPlaceHorseshoe(AHorseshoeActor* Horseshoe);
+	bool CanAcceptHorseshoe(const AHorseshoeActor* Horseshoe) const;
+	void SetGhostVisible(bool bVisible);
 
 	UFUNCTION(BlueprintPure, Category="Night|Knock")
 	bool CanOpen() const
@@ -94,5 +96,9 @@ protected:
 	float DropRadius = 100.0f;
 
 private:
+	bool IsPlaceableDoor() const;
+
 	bool bAwaitingHorseshoe = false;
+
+	TWeakObjectPtr<AHorseshoeActor> PlacedHorseshoe;
 };
