@@ -1,5 +1,6 @@
 ﻿#include "CheckInInteractionComponent.h"
 #include "TheLastCheckIn.h"
+#include "Tutorial/TutorialSubsystem.h"
 #include "Core/UI/UILayers.h"
 #include "CheckInCounter.h"
 #include "Blueprint/UserWidget.h"
@@ -424,6 +425,10 @@ bool UCheckInInteractionComponent::TryAssignRoomNumber(int32 RoomNumber)
 
     if (bSuccess)
     {
+        if (UTutorialSubsystem* Tutorial = GetWorld()->GetSubsystem<UTutorialSubsystem>())
+        {
+            Tutorial->NotifyRoomAssigned(Room, Party->GetStayId());
+        }
         CloseCheckIn();
     }
     else

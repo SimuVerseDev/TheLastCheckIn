@@ -11,6 +11,7 @@
 #include "Housekeeping/Objects/Stain/HKStainDirtComponent.h"
 #include "Rooms/RoomActor.h"
 #include "Tutorial/TutorialSubsystem.h"
+#include "FoodService/Data/DiningTypes.h"
 #include "Tutorial/UI/TutorialQuestWidget.h"
 #include "CCTV/CCTVMonitor.h"
 #include "Camera/CameraActor.h"
@@ -64,6 +65,7 @@ bool FTutorialProgressionTest::RunTest(const FString& Parameters)
     }
     TestFalse(TEXT("Inactive before start"), Tutorial->IsTutorialActive());
     Phase->StartRun();
+    Tutorial->NotifyNotebookRead();
     // Activate newly pending timers before advancing their first evaluation interval.
     ++GFrameCounter;
     World->GetTimerManager().Tick(0.0f);
@@ -75,16 +77,16 @@ bool FTutorialProgressionTest::RunTest(const FString& Parameters)
         Volumes[I]->OnCleanlinessChanged.Broadcast(Volumes[I], 100.0f);
         TestEqual(TEXT("Dirty event is not accepted"), Tutorial->GetCleanedRoomCount(), I);
         // Exercise the existing cleanliness evaluator after wiping the actual dirt source.
-        Stains[I]->AddWipe(49.0f);
+        Stains[I]->AddWipe(59.0f);
         ++GFrameCounter;
         World->GetTimerManager().Tick(1.0f);
-        TestEqual(TEXT("Cleanliness below 50 does not count"), Tutorial->GetCleanedRoomCount(), I);
-        TestTrue(TEXT("Room has reached 49 cleanliness"), FMath::IsNearlyEqual(Volumes[I]->GetCleanliness(), 49.0f));
-        Stains[I]->AddWipe(1.0f);
+        TestEqual(TEXT("Cleanliness below 60 does not count"), Tutorial->GetCleanedRoomCount(), I);
+        TestTrue(TEXT("Room has reached 59 cleanliness"), FMath::IsNearlyEqual(Volumes[I]->GetCleanliness(), 59.0f, 0.01f));
+        Stains[I]->AddWipe(2.0f);
         ++GFrameCounter;
         World->GetTimerManager().Tick(1.0f);
-        TestTrue(TEXT("Room has reached 50 cleanliness"), FMath::IsNearlyEqual(Volumes[I]->GetCleanliness(), 50.0f));
-        TestEqual(TEXT("50 cleanliness completes the quest room"), Tutorial->GetCleanedRoomCount(), I + 1);
+        TestTrue(TEXT("Room has passed 60 cleanliness"), Volumes[I]->GetCleanliness() > 60.0f);
+        TestEqual(TEXT("Passing the threshold completes the quest room"), Tutorial->GetCleanedRoomCount(), I + 1);
         TestTrue(TEXT("Quest completion preserves dirty state"), Volumes[I]->IsDirty());
         TestTrue(TEXT("Quest completion preserves remaining stain"), Stains[I]->GetAmount() > 0.0f);
         Volumes[I]->OnCleanlinessChanged.Broadcast(Volumes[I], Volumes[I]->GetCleanliness());
@@ -112,14 +114,26 @@ bool FTutorialProgressionTest::RunTest(const FString& Parameters)
     {
         const FGuid StayId = FGuid::NewGuid();
         TestTrue(TEXT("Reserve room"), Rooms[I]->TryReserve(StayId));
-        TestEqual(TEXT("Reservation alone does not count"), Tutorial->GetCheckedInTeamCount(), I);
-        TestTrue(TEXT("Actual occupancy counts one team"), Rooms[I]->MarkOccupied(StayId));
+        Tutorial->NotifyRoomAssigned(Rooms[I], StayId);
+        TestEqual(TEXT("Assignment counts before room arrival"), Tutorial->GetCheckedInTeamCount(), I + 1);
+        Tutorial->NotifyRoomAssigned(Rooms[I], StayId);
+        TestTrue(TEXT("Actual occupancy still succeeds"), Rooms[I]->MarkOccupied(StayId));
         TestFalse(TEXT("Repeated occupancy rejected"), Rooms[I]->MarkOccupied(StayId));
         Rooms[I]->OnOccupied.Broadcast(Rooms[I], StayId);
         TestEqual(TEXT("Unique stays counted once"), Tutorial->GetCheckedInTeamCount(), I + 1);
         if (I < 4) TestEqual(TEXT("Still waiting for five teams"), Tutorial->GetCurrentStep(), ETutorialStep::CheckInGuest);
     }
-    TestEqual(TEXT("Five teams advance to CCTV"), Tutorial->GetCurrentStep(), ETutorialStep::ViewCCTV);
+    TestEqual(TEXT("Five assigned teams advance to dinner"), Tutorial->GetCurrentStep(), ETutorialStep::ServeDinner);
+    for (int32 I = 0; I < 3; ++I)
+    {
+        FFoodOrderRecord Order;
+        Order.OrderId = FGuid::NewGuid();
+        Order.StayId = FGuid::NewGuid();
+        Order.Service = EFoodOrderService::Restaurant;
+        Order.State = EFoodOrderState::Served;
+        Tutorial->NotifyDinnerServed(Order);
+    }
+    TestEqual(TEXT("Three dishes advance to CCTV"), Tutorial->GetCurrentStep(), ETutorialStep::ViewCCTV);
     TestFalse(TEXT("Cannot skip CCTV duration"), Tutorial->CompleteStep(ETutorialStep::ViewCCTV));
     auto* Monitor = World->SpawnActor<ACCTVMonitor>();
     auto* PC = World->SpawnActor<APlayerController>();
@@ -156,28 +170,12 @@ bool FTutorialProgressionTest::RunTest(const FString& Parameters)
     Monitor->bTransitioning = false;
     Monitor->ApplyCurrentCamera();
     TestTrue(TEXT("Camera is actually viewed"), Monitor->IsViewingCCTV());
-    Advance(1800.0);
-    TestEqual(TEXT("Half hour progress"), Tutorial->GetCCTVViewingMinutes(), 30.0f);
-    Monitor->SwitchCamera(1);
-    TestEqual(TEXT("Switching camera preserves progress"), Tutorial->GetCCTVViewingMinutes(), 30.0f);
-    Advance(1799.0);
-    TestEqual(TEXT("3599 seconds is not enough"), Tutorial->GetCurrentStep(), ETutorialStep::ViewCCTV);
+    // Current rule: viewing once is remembered, then the objective ends at 23:00.
+    Advance(23.0 * 3600.0 - 1.0 - Clock->GetTotalGameSeconds());
+    TestEqual(TEXT("Viewing before 23:00 does not finish early"), Tutorial->GetCurrentStep(), ETutorialStep::ViewCCTV);
     Monitor->ClosePad();
-    Monitor->bPadOpen = false;
-    TestEqual(TEXT("Closing resets continuous progress immediately"), Tutorial->GetCCTVViewingMinutes(), 0.0f);
-    Advance(60.0);
-    TestEqual(TEXT("Closed time does not count"), Tutorial->GetCCTVViewingMinutes(), 0.0f);
-    Monitor->bPadOpen = true;
-    Monitor->ApplyCurrentCamera();
-    Advance(1800.0);
-    PC->SetViewTargetWithBlend(Camera, 0.0f); // selected camera is OtherCamera
     Advance(1.0);
-    TestEqual(TEXT("Losing camera view resets progress"), Tutorial->GetCCTVViewingMinutes(), 0.0f);
-    Monitor->ApplyCurrentCamera();
-    Advance(3599.0);
-    TestEqual(TEXT("Reopened session must earn its own hour"), Tutorial->GetCurrentStep(), ETutorialStep::ViewCCTV);
-    Advance(1.0);
-    TestTrue(TEXT("Continuous hour completes tutorial without sleeping"), Tutorial->IsTutorialCompleted());
+    TestTrue(TEXT("Remembered CCTV viewing completes at 23:00"), Tutorial->IsTutorialCompleted());
     TestFalse(TEXT("No active quest after CCTV completion"), Tutorial->IsTutorialActive());
     TestTrue(TEXT("Sleep instruction is shown on day one"), Tutorial->ShouldShowCompletionNotice());
     TestEqual(TEXT("Completion instruction is visible"), QuestWidget->GetVisibility(), ESlateVisibility::HitTestInvisible);

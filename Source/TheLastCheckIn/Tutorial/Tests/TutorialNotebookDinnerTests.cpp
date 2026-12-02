@@ -3,6 +3,7 @@
 #include "Engine/World.h"
 #include "UObject/UnrealType.h"
 #include "Core/GameFlow/HotelPhaseSubsystem.h"
+#include "Core/Time/GameClockSubsystem.h"
 #include "FoodService/Data/DiningTypes.h"
 #include "Rooms/RoomActor.h"
 #include "Tutorial/TutorialSubsystem.h"
@@ -47,7 +48,13 @@ bool FTutorialNotebookDinnerTest::RunTest(const FString& Parameters)
     for (ARoomActor* Room : Rooms)
     {
         const FGuid StayId = FGuid::NewGuid();
+        const int32 BeforeAssignment = Tutorial->GetCheckedInTeamCount();
+        Tutorial->NotifyRoomAssigned(Room, StayId);
+        TestEqual(TEXT("Unassigned room cannot count"), Tutorial->GetCheckedInTeamCount(), BeforeAssignment);
         TestTrue(TEXT("Early reservation succeeds"), Room->TryReserve(StayId));
+        Tutorial->NotifyRoomAssigned(Room, StayId);
+        TestEqual(TEXT("Assignment counts before arrival"), Tutorial->GetCheckedInTeamCount(), BeforeAssignment + 1);
+        Tutorial->NotifyRoomAssigned(Room, StayId);
         TestTrue(TEXT("Early check-in succeeds"), Room->MarkOccupied(StayId));
         Room->OnOccupied.Broadcast(Room, StayId);
     }
@@ -63,7 +70,7 @@ bool FTutorialNotebookDinnerTest::RunTest(const FString& Parameters)
     Order.State = EFoodOrderState::Served;
     Order.Service = EFoodOrderService::Restaurant;
     Tutorial->NotifyDinnerServed(Order);
-    TestEqual(TEXT("Serving before the dinner objective is ignored"), Tutorial->GetServedDinnerTeamCount(), 0);
+    TestEqual(TEXT("Serving before the dinner objective is ignored"), Tutorial->GetServedDinnerCount(), 0);
 
     // Isolate the new check-in -> dinner transition from the housekeeping fixture.
     auto* StepProperty = FindFProperty<FEnumProperty>(UTutorialSubsystem::StaticClass(), TEXT("CurrentStep"));
@@ -77,30 +84,40 @@ bool FTutorialNotebookDinnerTest::RunTest(const FString& Parameters)
 
     Order.State = EFoodOrderState::Accepted;
     Tutorial->NotifyDinnerServed(Order);
-    TestEqual(TEXT("Taking an order alone does not count"), Tutorial->GetServedDinnerTeamCount(), 0);
+    TestEqual(TEXT("Taking an order alone does not count"), Tutorial->GetServedDinnerCount(), 0);
     Order.State = EFoodOrderState::Served;
     Order.ServeResult = EFoodServeResult::WrongOrder;
     Tutorial->NotifyDinnerServed(Order);
-    TestEqual(TEXT("Wrong food still counts as provided"), Tutorial->GetServedDinnerTeamCount(), 1);
+    TestEqual(TEXT("Wrong food still counts as provided"), Tutorial->GetServedDinnerCount(), 1);
+    Tutorial->NotifyDinnerServed(Order);
+    TestEqual(TEXT("Duplicate served notification counts once"), Tutorial->GetServedDinnerCount(), 1);
     Order.OrderId = FGuid::NewGuid();
     Tutorial->NotifyDinnerServed(Order);
-    TestEqual(TEXT("Another order for the same team cannot count twice"), Tutorial->GetServedDinnerTeamCount(), 1);
+    TestEqual(TEXT("Another dish for the same team counts"), Tutorial->GetServedDinnerCount(), 2);
+    TestEqual(TEXT("Legacy team count remains distinct"), Tutorial->GetServedDinnerTeamCount(), 1);
+    TestEqual(TEXT("Two dishes are not enough"), Tutorial->GetCurrentStep(), ETutorialStep::ServeDinner);
 
     Order.StayId = FGuid::NewGuid();
     Order.ServeResult = EFoodServeResult::Correct;
+    Order.OrderId.Invalidate();
     Tutorial->NotifyDinnerServed(Order);
-    TestEqual(TEXT("Two teams are not enough"), Tutorial->GetCurrentStep(), ETutorialStep::ServeDinner);
-    Order.StayId = FGuid::NewGuid();
+    TestEqual(TEXT("Missing order identity cannot count"), Tutorial->GetServedDinnerCount(), 2);
+    Order.OrderId = FGuid::NewGuid();
     Tutorial->NotifyDinnerServed(Order);
-    TestEqual(TEXT("Three teams finish dinner"), Tutorial->GetServedDinnerTeamCount(), 3);
+    TestEqual(TEXT("Three dishes finish dinner"), Tutorial->GetServedDinnerCount(), 3);
     TestEqual(TEXT("CCTV follows dinner"), Tutorial->GetCurrentStep(), ETutorialStep::ViewCCTV);
     Order.StayId = FGuid::NewGuid();
+    Order.OrderId = FGuid::NewGuid();
     Tutorial->NotifyDinnerServed(Order);
-    TestEqual(TEXT("Later serving cannot change the completed objective"), Tutorial->GetServedDinnerTeamCount(), 3);
+    TestEqual(TEXT("Later serving cannot change the completed objective"), Tutorial->GetServedDinnerCount(), 3);
 
-    FindFProperty<FIntProperty>(UHotelPhaseSubsystem::StaticClass(), TEXT("CurrentDay"))
-        ->SetPropertyValue_InContainer(Phase, 2);
-    Phase->OnDayStarted.Broadcast(2);
+    auto* Clock = World->GetSubsystem<UGameClockSubsystem>();
+    const double PreviousSeconds = Clock->GetTotalGameSeconds();
+    Clock->StartClock(86400.0, 60.0);
+    Clock->OnTimeAdvanced.Broadcast(PreviousSeconds, 86400.0);
+    Phase->RequestSleepSettlement();
+    Phase->ConfirmSettlement();
+    TestEqual(TEXT("Settlement starts day two"), Phase->GetCurrentDay(), 2);
     Tutorial->NotifyNotebookRead();
     TestFalse(TEXT("Notebook does not restart tutorial on day two"), Tutorial->IsTutorialActive());
     World->DestroyWorld(false);

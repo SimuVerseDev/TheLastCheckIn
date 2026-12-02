@@ -78,7 +78,12 @@ public:
 	FTutorialStepChanged OnStepChanged;
 
 	void NotifyNotebookRead();
+	// Called after room assignment succeeds, independently of guest movement.
+	UFUNCTION()
+	void NotifyRoomAssigned(ARoomActor* Room, FGuid StayId);
 	void NotifyDinnerServed(const FFoodOrderRecord& Order);
+	UFUNCTION(BlueprintPure, Category="Tutorial")
+	int32 GetServedDinnerCount() const { return ServedDinnerOrders.Num(); }
 	UFUNCTION(BlueprintPure, Category="Tutorial")
 	int32 GetServedDinnerTeamCount() const { return ServedDinnerStays.Num(); }
 
@@ -90,7 +95,6 @@ private:
 	void EvaluateObjectives();
 	UFUNCTION() void HandleRoomCleaned(AHKRoomVolume* Volume, float Cleanliness);
 	UFUNCTION() void HandleRoomPurchased(ARoomActor* Room);
-	UFUNCTION() void HandleRoomOccupied(ARoomActor* Room, FGuid StayId);
 	void SetStep(ETutorialStep NewStep);
 	UFUNCTION() void HandleTimeAdvanced(double PreviousSeconds, double CurrentSeconds);
 	void ResetCCTVProgress();
@@ -111,6 +115,7 @@ private:
 	TSet<int32> CleanedRooms;
 	TSet<FGuid> CheckedInStays;
 	TSet<FGuid> ServedDinnerStays;
+	TSet<FGuid> ServedDinnerOrders;
 	bool bRoom205Purchased = false;
 	bool bHasViewedCCTV = false;
 };
