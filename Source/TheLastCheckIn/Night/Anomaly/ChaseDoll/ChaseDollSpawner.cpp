@@ -174,10 +174,26 @@ void AChaseDollSpawner::HandleTimeAdvanced(double PreviousSeconds, double Curren
 
 void AChaseDollSpawner::HandlePhaseChanged(EHotelPhase OldPhase, EHotelPhase NewPhase)
 {
-	if (NewPhase == EHotelPhase::Night || !IsValid(SpawnedDoll) || SpawnedDoll->GetState() == EChaseDollState::Caught) return;
+	if (NewPhase == EHotelPhase::Night) return;
+	if (IsValid(SpawnedDoll) && SpawnedDoll->GetState() == EChaseDollState::Caught) return;
 
+	const bool bPendingBlackout = GetWorldTimerManager().IsTimerActive(BlackoutTimer);
 	GetWorldTimerManager().ClearTimer(BlackoutTimer);
-	FinishDespawn();
+
+	if (IsValid(GiggleAudio))
+	{
+		GiggleAudio->Stop();
+	}
+	GiggleAudio = nullptr;
+
+	if (IsValid(SpawnedDoll))
+	{
+		FinishDespawn();
+	}
+	else if (bPendingBlackout)
+	{
+		SetBlackout(false, 0.3f);
+	}
 }
 
 void AChaseDollSpawner::SetBlackout(bool bOn, float FadeTime)
