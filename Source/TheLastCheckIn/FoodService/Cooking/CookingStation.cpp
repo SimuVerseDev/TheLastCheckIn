@@ -1,6 +1,8 @@
 ﻿#include "FoodService/Cooking/CookingStation.h"
 
 #include "Components/SceneComponent.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundBase.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/Time/GameClockSubsystem.h"
 #include "Core/Time/GameTimeMath.h"
@@ -29,6 +31,11 @@ ACookingStation::ACookingStation()
     CookingSlot->SetRelativeLocation(FVector(0.0, 0.0, 90.0));
     CookingSlot->Rule = EFoodSlotRule::RawOnly;
     CookingSlot->bAllowPickup = true;
+
+    CookingAudio = CreateDefaultSubobject<UAudioComponent>(TEXT("CookingAudio"));
+    CookingAudio->SetupAttachment(CookingSlot);
+    CookingAudio->SetAutoActivate(false);
+    CookingAudio->bAutoDestroy = false;
 }
 
 void ACookingStation::BeginPlay()
@@ -169,6 +176,14 @@ void ACookingStation::Interact_Implementation(AActor* Interactor)
         FMath::Max(0.1f, Food->GetFoodDefinition()->CookingGameMinutes));
 
     FinishAtGameSeconds = Clock->GetTotalGameSeconds() + CookingSeconds;
+
+    // 조리 시작에 성공했을 때만 재생한다. 이전 음식의 소리는 남기지 않는다.
+    CookingAudio->Stop();
+    CookingAudio->SetSound(Definition->CookingLoopSound.Get());
+    if (IsValid(Definition->CookingLoopSound.Get()))
+    {
+        CookingAudio->Play();
+    }
 }
 
 // 게임 시간이 완료 시각에 도달하면 음식을 익힌 상태로 바꾼다.
@@ -191,6 +206,7 @@ void ACookingStation::HandleTimeAdvanced(double PreviousSeconds, double CurrentS
     }
 
     Food->FinishCooking();
+    CookingAudio->Stop();
 
     CookingFood.Reset();
     CookingLease.Invalidate();
@@ -199,6 +215,9 @@ void ACookingStation::HandleTimeAdvanced(double PreviousSeconds, double CurrentS
 
 void ACookingStation::CancelCurrentCooking()
 {
+    // 음식이 사라지거나 조리가 취소되어도 반복 소리가 남지 않도록 정리한다.
+    CookingAudio->Stop();
+
     AFoodItemActor* Food = CookingFood.Get();
 
     if (IsValid(Food) && Food->MatchesLease(CookingLease))
