@@ -54,6 +54,7 @@ public:
 protected:
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	TObjectPtr<UStaticMeshComponent> Mesh;
@@ -66,6 +67,24 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Housekeeping|Pickup")
 	bool bRestUntilPickedUp = false;
+
+	/*
+	bRestUntilPickedUp일 때, 내려놓거나 던진 뒤 멈추면 다시 물리를 끈다.
+	다른 물건을 들고 부딪혀도 밀리지 않게 하기 위함.
+	*/
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Housekeeping|Pickup|Rest", meta=(EditCondition="bRestUntilPickedUp"))
+	bool bRestAgainAfterRelease = true;
+
+	// 이 속도보다 느리면 멈춘 것으로 본다.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Housekeeping|Pickup|Rest", meta=(EditCondition="bRestUntilPickedUp", ClampMin=0, Units="cm/s"))
+	float RestLinearSpeed = 5.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Housekeeping|Pickup|Rest", meta=(EditCondition="bRestUntilPickedUp", ClampMin=0, Units="deg/s"))
+	float RestAngularSpeed = 15.0f;
+
+	// 이 시간 동안 계속 멈춰 있어야 물리를 끈다.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Housekeeping|Pickup|Rest", meta=(EditCondition="bRestUntilPickedUp", ClampMin=0.05, Units="s"))
+	float RestDelay = 0.3f;
 
 
 	/*
@@ -81,5 +100,12 @@ protected:
 	bool bUprightWhileCarried = false;
 
 private:
+	void StartRestCheck();
+	void StopRestCheck();
+	void TickRestCheck();
+
 	TWeakObjectPtr<AActor> Carrier;
+
+	FTimerHandle RestCheckTimer;
+	float RestElapsed = 0.0f;
 };
