@@ -572,8 +572,12 @@ void AGuestScheduleManager::UpdateDinner(double CurrentSeconds)
     if (bDayOne)
     {
         const UTutorialSubsystem* Tutorial = GetWorld()->GetSubsystem<UTutorialSubsystem>();
-        if (!Tutorial || Tutorial->GetCurrentStep() != ETutorialStep::ServeDinner
-            || DinnerStartedStays.Num() >= 3)
+        // Keep sending remaining teams after the three-dish objective completes.
+        const bool bDinnerUnlocked = Tutorial
+            && (Tutorial->GetCurrentStep() == ETutorialStep::ServeDinner
+                || Tutorial->GetCurrentStep() == ETutorialStep::ViewCCTV
+                || Tutorial->GetCurrentStep() == ETutorialStep::Completed);
+        if (!bDinnerUnlocked || DinnerStartedStays.Num() >= 5)
         {
             return;
         }
@@ -767,7 +771,7 @@ bool AGuestScheduleManager::TryStartPartyDinner(UGuestParty* Party, double Curre
     const UHotelPhaseSubsystem* Phase = GetWorld()->GetSubsystem<UHotelPhaseSubsystem>();
     if (Phase && Phase->GetCurrentDay() == 1)
     {
-        // 세 팀이 각각 한 접시씩 주문하도록 대표 한 명만 보냅니다.
+        // 다섯 팀이 각각 한 접시씩 주문하도록 대표 한 명만 보냅니다.
         DepartureLimit = FMath::Min(DepartureLimit, 1);
     }
 

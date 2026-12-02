@@ -63,6 +63,7 @@ void UTutorialSubsystem::HandleDayStarted(int32 Day)
 		CleanedRooms.Reset();
 		CheckedInStays.Reset();
 		ServedDinnerStays.Reset();
+		ServedDinnerOrders.Reset();
 		bRoom205Purchased = false;
 		TArray<ARoomActor*> Rooms;
 		RoomQuery::GetRooms(GetWorld(), Rooms);
@@ -70,7 +71,6 @@ void UTutorialSubsystem::HandleDayStarted(int32 Day)
 		{
 			ObservedRooms.Add(Room);
 			Room->OnPurchased.AddUniqueDynamic(this, &ThisClass::HandleRoomPurchased);
-			Room->OnOccupied.AddUniqueDynamic(this, &ThisClass::HandleRoomOccupied);
 			if (Room->GetRoomNumber() == 205) bRoom205Purchased |= Room->WasPurchased();
 		}
 		// StartRun currently always creates a new run. Future load code must restore
@@ -146,7 +146,7 @@ bool UTutorialSubsystem::CompleteStep(ETutorialStep CompletedStep)
 	if (CompletedStep == ETutorialStep::CleanRoom && CleanedRooms.Num() != 4) return false;
 	if (CompletedStep == ETutorialStep::UnlockRoom205 && !bRoom205Purchased) return false;
 	if (CompletedStep == ETutorialStep::CheckInGuest && CheckedInStays.Num() < 5) return false;
-	if (CompletedStep == ETutorialStep::ServeDinner && ServedDinnerStays.Num() < 3) return false;
+	if (CompletedStep == ETutorialStep::ServeDinner && ServedDinnerOrders.Num() < 3) return false;
 	if (CompletedStep == ETutorialStep::ViewCCTV)
 	{
 		if (!bHasViewedCCTV || !Clock
@@ -253,7 +253,6 @@ void UTutorialSubsystem::UnbindGameplayEvents()
 		if (ARoomActor* Room = Weak.Get())
 		{
 			Room->OnPurchased.RemoveAll(this);
-			Room->OnOccupied.RemoveAll(this);
 		}
 	CleaningVolumes.Reset();
 	ObservedRooms.Reset();
@@ -287,9 +286,10 @@ void UTutorialSubsystem::HandleRoomPurchased(ARoomActor* Room)
 	OnProgressChanged.Broadcast();
 }
 
-void UTutorialSubsystem::HandleRoomOccupied(ARoomActor* Room, FGuid StayId)
+void UTutorialSubsystem::NotifyRoomAssigned(ARoomActor* Room, FGuid StayId)
 {
-	if (!Phase || Phase->GetCurrentDay() != 1 || !IsValid(Room) || Room->GetRoomState() != ERoomState::Occupied
+	if (!Phase || Phase->GetCurrentDay() != 1 || !IsValid(Room)
+		|| (Room->GetRoomState() != ERoomState::Assigned && Room->GetRoomState() != ERoomState::Occupied)
 		|| !StayId.IsValid() || CheckedInStays.Contains(StayId) || CheckedInStays.Num() >= 5) return;
 	// Remember day-one successes even before the objective becomes visible.
 	// Otherwise early guests could occupy all five rooms without counting.
@@ -316,7 +316,7 @@ FText UTutorialSubsystem::GetObjectiveText() const
 	case ETutorialStep::CheckInGuest:
 		return FText::Format(NSLOCTEXT("Tutorial", "CheckInTeams", "손님 5팀을 체크인하세요. ({0}/5)"), FText::AsNumber(CheckedInStays.Num()));
 	case ETutorialStep::ServeDinner:
-		return FText::Format(NSLOCTEXT("Tutorial", "ServeDinnerTeams", "손님 3팀에게 음식을 만들어 제공하세요. ({0}/3)"), FText::AsNumber(ServedDinnerStays.Num()));
+		return FText::Format(NSLOCTEXT("Tutorial", "ServeDinnerDishes", "음식 3개를 만들어 손님에게 제공하세요. ({0}/3)"), FText::AsNumber(ServedDinnerOrders.Num()));
 		
 	case ETutorialStep::ReadBoardMemo: return NSLOCTEXT("Tutorial", "Memo", "보드 메모 확인하기");
 	case ETutorialStep::ViewCCTV:
@@ -356,12 +356,14 @@ void UTutorialSubsystem::NotifyDinnerServed(const FFoodOrderRecord& Order)
 	if (!IsTutorialActive() || CurrentStep != ETutorialStep::ServeDinner
 		|| Order.Service != EFoodOrderService::Restaurant
 		|| Order.State != EFoodOrderState::Served
-		|| !Order.StayId.IsValid() || ServedDinnerStays.Contains(Order.StayId))
+		|| !Order.StayId.IsValid() || !Order.OrderId.IsValid() || ServedDinnerOrders.Contains(Order.OrderId))
 	{
 		return;
 	}
 
-	// 주문과 다른 음식이어도 실제 제공이 끝났으면 해당 팀을 인정합니다.
+	// Count each delivered order once, including multiple orders from the same team.
+	// Keep distinct-team tracking for existing Blueprint callers.
+	ServedDinnerOrders.Add(Order.OrderId);
 	ServedDinnerStays.Add(Order.StayId);
 	CompleteStep(ETutorialStep::ServeDinner);
 	OnProgressChanged.Broadcast();
