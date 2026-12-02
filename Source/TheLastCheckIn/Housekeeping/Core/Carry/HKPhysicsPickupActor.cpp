@@ -35,8 +35,15 @@ void AHKPhysicsPickupActor::BeginPlay()
 	}
 }
 
+void AHKPhysicsPickupActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	StopRestCheck();
+	Super::EndPlay(EndPlayReason);
+}
+
 void AHKPhysicsPickupActor::NotifyPickedUp(AActor* InCarrier)
 {
+	StopRestCheck();
 	Carrier = InCarrier;
 	BP_OnPickedUp(InCarrier);
 }
@@ -54,7 +61,54 @@ void AHKPhysicsPickupActor::NotifyReleased(bool bThrown)
 			Placement->TrySnapHome();
 		}
 	}
+	StartRestCheck();
 	BP_OnReleased(bThrown);
+}
+
+/*
+내려놓은 뒤 멈추면 물리 끄기
+*/
+void AHKPhysicsPickupActor::StartRestCheck()
+{
+	StopRestCheck();
+	if (!bRestUntilPickedUp || !bRestAgainAfterRelease || !GetWorld())
+	{
+		return;
+	}
+	RestElapsed = 0.0f;
+	GetWorldTimerManager().SetTimer(RestCheckTimer, this, &AHKPhysicsPickupActor::TickRestCheck, 0.1f, true);
+}
+
+void AHKPhysicsPickupActor::StopRestCheck()
+{
+	if (GetWorld())
+	{
+		GetWorldTimerManager().ClearTimer(RestCheckTimer);
+	}
+	RestElapsed = 0.0f;
+}
+
+void AHKPhysicsPickupActor::TickRestCheck()
+{
+	/*
+	다시 잡혔거나 슬롯·풀 반환 등으로 이미 물리가 꺼졌으면 검사 종료
+	*/
+	if (IsCarried() || !IsValid(Mesh) || !Mesh->IsSimulatingPhysics())
+	{
+		StopRestCheck();
+		return;
+	}
+
+	const bool bStill = Mesh->GetPhysicsLinearVelocity().Size() <= RestLinearSpeed
+		&& Mesh->GetPhysicsAngularVelocityInDegrees().Size() <= RestAngularSpeed;
+	RestElapsed = bStill ? RestElapsed + 0.1f : 0.0f;
+	if (RestElapsed < RestDelay)
+	{
+		return;
+	}
+
+	StopRestCheck();
+	Mesh->SetSimulatePhysics(false);
 }
 
 bool AHKPhysicsPickupActor::CanBePickedUp() const
