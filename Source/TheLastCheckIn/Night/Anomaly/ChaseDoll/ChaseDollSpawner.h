@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Scare/ScareBase.h"
+#include "Core/GameFlow/Enums/HotelPhaseTypes.h"
 #include "ChaseDollSpawner.generated.h"
 
 class APlayerController; 
@@ -54,6 +55,9 @@ private:
 	
 	UFUNCTION()
 	void HandleTimeAdvanced(double PreviousSeconds, double CurrentSeconds);
+
+	UFUNCTION()
+	void HandlePhaseChanged(EHotelPhase OldPhase, EHotelPhase NewPhase);
 
 	void FinishDespawn();
 	void FinishTimedDespawn();

@@ -26,6 +26,7 @@ void AChaseDollSpawner::BeginPlay()
 	if (Phase)
 	{
 		Phase->OnPlayerDied.AddDynamic(this, &ThisClass::HandleDollCaught);
+		Phase->OnPhaseChanged.AddDynamic(this, &ThisClass::HandlePhaseChanged);
 	}
 }
 
@@ -169,6 +170,14 @@ void AChaseDollSpawner::HandleTimeAdvanced(double PreviousSeconds, double Curren
 	{
 		DespawnDoll();
 	}
+}
+
+void AChaseDollSpawner::HandlePhaseChanged(EHotelPhase OldPhase, EHotelPhase NewPhase)
+{
+	if (NewPhase == EHotelPhase::Night || !IsValid(SpawnedDoll) || SpawnedDoll->GetState() == EChaseDollState::Caught) return;
+
+	GetWorldTimerManager().ClearTimer(BlackoutTimer);
+	FinishDespawn();
 }
 
 void AChaseDollSpawner::SetBlackout(bool bOn, float FadeTime)

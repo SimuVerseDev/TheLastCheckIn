@@ -129,7 +129,7 @@ AActor* UShopPurchaseSubsystem::ConfirmPurchase(const FTransform& Transform, FTe
 		if (!Transform.ContainsNaN() && Transform.IsValid())
 		{
 			FTransform Placement = Transform;
-			Placement.SetScale3D(GetPendingSpawnScale());
+			Placement.SetScale3D(FVector(PendingProduct.Scale));
 			FActorSpawnParameters Params;
 			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
 			// Keep runtime purchases in the persistent level, independent of the read-only gameplay sublevel.
