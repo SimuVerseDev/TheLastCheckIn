@@ -45,10 +45,7 @@ public:
 	void StopKnock();
 
 	UFUNCTION(BlueprintCallable, Category="Night|Knock")
-	void SetAwaitingHorseshoe(bool bInAwaiting)
-	{
-		bAwaitingHorseshoe = bInAwaiting;
-	}
+	void SetAwaitingHorseshoe(bool bInAwaiting);
 
 	bool TryPlaceHorseshoe(AHorseshoeActor* Horseshoe);
 
@@ -68,10 +65,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	TObjectPtr<USceneComponent> DropPoint;
 
-#if WITH_EDITORONLY_DATA
-	UPROPERTY(VisibleAnywhere, Category="Components")
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	TObjectPtr<UStaticMeshComponent> DropPreview;
 
+#if WITH_EDITORONLY_DATA
 	UPROPERTY(VisibleAnywhere, Category="Components")
 	TObjectPtr<USphereComponent> DropRadiusPreview;
 #endif

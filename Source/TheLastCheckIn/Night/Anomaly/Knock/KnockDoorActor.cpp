@@ -18,12 +18,11 @@ AKnockDoorActor::AKnockDoorActor()
 	KnockAudio->bAutoActivate = false;
 	DropPoint->SetupAttachment(GetRootComponent());
 
-#if WITH_EDITORONLY_DATA
 	DropPreview = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DropPreview"));
 	DropPreview->SetupAttachment(DropPoint);
 	DropPreview->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	DropPreview->SetCastShadow(false);
 	DropPreview->SetHiddenInGame(true);
-	DropPreview->bIsEditorOnly = true;
 	DropPreview->SetRelativeScale3D(FVector(0.15f));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> HorseshoeMesh(
 		TEXT("/Game/Design/Assets/InteractiveProps/horseshoe/StaticMeshes/horseshoe.horseshoe"));
@@ -32,6 +31,7 @@ AKnockDoorActor::AKnockDoorActor()
 		DropPreview->SetStaticMesh(HorseshoeMesh.Object);
 	}
 
+#if WITH_EDITORONLY_DATA
 	DropRadiusPreview = CreateDefaultSubobject<USphereComponent>(TEXT("DropRadiusPreview"));
 	DropRadiusPreview->SetupAttachment(DropPoint);
 	DropRadiusPreview->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -50,6 +50,12 @@ void AKnockDoorActor::OnConstruction(const FTransform& Transform)
 		DropRadiusPreview->SetSphereRadius(DropRadius);
 	}
 #endif
+}
+
+void AKnockDoorActor::SetAwaitingHorseshoe(bool bInAwaiting)
+{
+	bAwaitingHorseshoe = bInAwaiting;
+	DropPreview->SetHiddenInGame(!bInAwaiting);
 }
 
 bool AKnockDoorActor::IsOpen() const
@@ -98,7 +104,7 @@ bool AKnockDoorActor::TryPlaceHorseshoe(AHorseshoeActor* Horseshoe)
 	Horseshoe->SetActorLocationAndRotation(DropPoint->GetComponentLocation(), DropPoint->GetComponentRotation());
 	Horseshoe->MarkUsed();
 
-	bAwaitingHorseshoe = false;
+	SetAwaitingHorseshoe(false);
 	StopKnock();
 	OnHorseshoePlaced.Broadcast(this);
 	return true;
