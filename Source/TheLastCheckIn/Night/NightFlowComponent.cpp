@@ -33,7 +33,7 @@ UNightFlowComponent::UNightFlowComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.bStartWithTickEnabled = false;
-	// Read the interaction component's completed focus result; do not run another trace.
+	// 화면 전환 중에만 프레임 마지막에 투명도를 갱신합니다.
 	PrimaryComponentTick.TickGroup = TG_PostUpdateWork;
 	SettlementWidgetClass = USettlementWidget::StaticClass();
 }
@@ -83,6 +83,8 @@ APlayerController* UNightFlowComponent::GetPlayerController() const
 void UNightFlowComponent::BeginPlay()
 {
 	Super::BeginPlay();
+	// 블루프린트 기본값과 관계없이 평소에는 Tick을 사용하지 않습니다.
+	SetComponentTickEnabled(false);
 	APlayerController* PC = GetPlayerController();
 	if (!PC || !PC->IsLocalController()) return;
 	// Ignore an older manually-added Pawn/Blueprint component when a controller instance exists.
@@ -90,7 +92,6 @@ void UNightFlowComponent::BeginPlay()
 	if (!SettlementWidgetClass) SettlementWidgetClass = USettlementWidget::StaticClass();
 	Phase = GetWorld()->GetSubsystem<UHotelPhaseSubsystem>();
 	Settlement = GetWorld()->GetSubsystem<UDailySettlementSubsystem>();
-	SetComponentTickEnabled(true);
 	if (Phase)
 	{
 		RequestSleepSettlement.BindUObject(Phase.Get(), &UHotelPhaseSubsystem::RequestSleepSettlement);
@@ -108,9 +109,7 @@ void UNightFlowComponent::TickComponent(
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	// 잠자기 안내는 공통 상호작용 UI에서 표시합니다.
-	// 검은 배경의 침대 전용 안내는 표시하지 않습니다.
-	SetSleepPromptVisible(false);
+	UpdateDayTransition(DeltaTime);
 }
 
 void UNightFlowComponent::SetSleepPromptVisible(bool bVisible)
@@ -216,10 +215,105 @@ void UNightFlowComponent::ShowSettlement()
 
 void UNightFlowComponent::ConfirmSettlement()
 {
-	if (Phase && !bBlackout && !bRunCompleted && Phase->GetCurrentPhase() == EHotelPhase::Settlement)
+	if (!Phase || bBlackout || bRunCompleted || IsDayTransitioning()
+		|| Phase->GetCurrentPhase() != EHotelPhase::Settlement)
+	{
+		return;
+	}
+
+	// 마지막 날은 다음 날 전환 없이 기존 결과 확인과 엔딩 처리를 진행합니다.
+	if (Phase->GetCurrentDay() >= UHotelPhaseSettings::Get()->MaxDays)
 	{
 		Phase->ConfirmSettlement();
+		return;
 	}
+
+	APlayerController* PC = GetPlayerController();
+	BlackoutWidget = CreateWidget<UNightBlackoutWidget>(PC);
+	if (!BlackoutWidget)
+	{
+		// 연출 위젯을 만들지 못해도 다음 날 진행은 막지 않습니다.
+		Phase->ConfirmSettlement();
+		return;
+	}
+
+	TransitionStage = EDayTransitionStage::FadeToBlack;
+	TransitionElapsed = 0.0f;
+	BlackoutWidget->SetRenderOpacity(0.0f);
+	BlackoutWidget->AddToPlayerScreen(UILayer::DayTransition);
+	if (PC) PC->bShowMouseCursor = false;
+	SetComponentTickEnabled(true);
+}
+
+void UNightFlowComponent::UpdateDayTransition(float DeltaTime)
+{
+	if (!IsDayTransitioning())
+	{
+		SetComponentTickEnabled(false);
+		return;
+	}
+	if (!BlackoutWidget || !Phase)
+	{
+		FinishDayTransition();
+		return;
+	}
+
+	TransitionElapsed += FMath::Max(DeltaTime, 0.0f);
+	switch (TransitionStage)
+	{
+	case EDayTransitionStage::FadeToBlack:
+	{
+		const float Alpha = FMath::Clamp(
+			TransitionElapsed / FMath::Max(FadeToBlackSeconds, 0.01f), 0.0f, 1.0f);
+		BlackoutWidget->SetRenderOpacity(Alpha);
+		if (Alpha >= 1.0f)
+		{
+			// 날짜 변경 이벤트보다 먼저 단계를 바꿔 검은 화면과 입력 잠금을 유지합니다.
+			TransitionStage = EDayTransitionStage::HoldBlack;
+			TransitionElapsed = 0.0f;
+			TGuardValue<bool> CommittingGuard(bCommittingNextDay, true);
+			Phase->ConfirmSettlement();
+		}
+		break;
+	}
+	case EDayTransitionStage::HoldBlack:
+		if (TransitionElapsed >= FMath::Max(BlackHoldSeconds, 0.0f))
+		{
+			TransitionStage = EDayTransitionStage::FadeFromBlack;
+			TransitionElapsed = 0.0f;
+		}
+		break;
+	case EDayTransitionStage::FadeFromBlack:
+	{
+		const float Alpha = FMath::Clamp(
+			TransitionElapsed / FMath::Max(FadeFromBlackSeconds, 0.01f), 0.0f, 1.0f);
+		BlackoutWidget->SetRenderOpacity(1.0f - Alpha);
+		if (Alpha >= 1.0f) FinishDayTransition();
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+void UNightFlowComponent::FinishDayTransition()
+{
+	if (BlackoutWidget) BlackoutWidget->RemoveFromParent();
+	BlackoutWidget = nullptr;
+	TransitionStage = EDayTransitionStage::None;
+	TransitionElapsed = 0.0f;
+	SetComponentTickEnabled(false);
+
+	if (Phase && Phase->GetCurrentPhase() == EHotelPhase::Settlement)
+	{
+		// 정산이 유지되는 경우에는 게임 입력을 풀지 않습니다.
+		if (APlayerController* PC = GetPlayerController()) PC->bShowMouseCursor = true;
+	}
+	else
+	{
+		UnlockInput();
+	}
+	OnDayTransitionFinished.Broadcast();
 }
 
 void UNightFlowComponent::LockInput()
@@ -239,6 +333,8 @@ void UNightFlowComponent::LockInput()
 		if (PausedInteraction.IsValid())
 		{
 			bInteractionWasTicking = PausedInteraction->IsComponentTickEnabled();
+			// 갱신을 멈추기 전에 기존 상호작용 안내와 누르기 진행 상태를 지웁니다.
+			PausedInteraction->ClearInteractionFeedback();
 			PausedInteraction->SetComponentTickEnabled(false);
 		}
 	}
@@ -249,6 +345,8 @@ void UNightFlowComponent::LockInput()
 	PC->PushInputComponent(InputBlocker);
 	PC->SetInputMode(FInputModeUIOnly());
 	PC->bShowMouseCursor = false;
+	// 정산 단계에 들어가기 전인 잠자기 암전에서도 조준점을 즉시 숨깁니다.
+	OnInputLockChanged.Broadcast(true);
 }
 
 void UNightFlowComponent::UnlockInput()
@@ -264,14 +362,19 @@ void UNightFlowComponent::UnlockInput()
 	}
 	if (InputBlocker) InputBlocker->DestroyComponent();
 	InputBlocker = nullptr;
+	// 다음 날에는 현재 시선과 소지 상태를 기준으로 안내를 다시 계산합니다.
 	if (PausedInteraction.IsValid()) PausedInteraction->SetComponentTickEnabled(bInteractionWasTicking);
 	PausedInteraction.Reset();
 	LockedController.Reset();
 	bInputLocked = false;
+	OnInputLockChanged.Broadcast(false);
 }
 
 void UNightFlowComponent::ClearPresentation()
 {
+	SetComponentTickEnabled(false);
+	TransitionStage = EDayTransitionStage::None;
+	TransitionElapsed = 0.0f;
 	SetSleepPromptVisible(false);
 	if (GetWorld()) GetWorld()->GetTimerManager().ClearTimer(BlackoutTimer);
 	bBlackout = false;
@@ -288,19 +391,36 @@ void UNightFlowComponent::ClearPresentation()
 void UNightFlowComponent::HandleDayStarted(int32 Day)
 {
 	bRunCompleted = false;
+	if (bCommittingNextDay)
+	{
+		// 화면이 완전히 검어진 상태에서는 정산창만 닫고 페이드를 계속합니다.
+		if (SettlementWidget)
+		{
+			SettlementWidget->OnConfirmed.RemoveAll(this);
+			SettlementWidget->RemoveFromParent();
+			SettlementWidget = nullptr;
+		}
+		return;
+	}
+
+	const bool bWasTransitioning = IsDayTransitioning();
 	ClearPresentation();
 	UnlockInput();
+	if (bWasTransitioning) OnDayTransitionFinished.Broadcast();
 }
 
 void UNightFlowComponent::HandleRunCompleted(int32 Day)
 {
 	bRunCompleted = true;
+	if (IsDayTransitioning()) FinishDayTransition();
 	// Leave the last result visible with its button disabled until the ending UI takes over.
 	OnRunCompleted.Broadcast(Day);
 }
 
 void UNightFlowComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	// 월드 종료 중에는 사라지는 위젯에 입력 상태 변경을 알리지 않습니다.
+	OnInputLockChanged.Clear();
 	SetComponentTickEnabled(false);
 	if (SleepPromptWidget) SleepPromptWidget->RemoveFromParent();
 	SleepPromptWidget = nullptr;

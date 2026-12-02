@@ -58,6 +58,15 @@ void UPlayerInteractionComponent::TickComponent(float DeltaTime, ELevelTick Tick
 	UpdatePrompt();
 }
 
+void UPlayerInteractionComponent::ClearInteractionFeedback()
+{
+	CancelHold();
+	SetFocus(nullptr);
+	LastPrompt.Reset();
+	// 포커스가 이미 없어도 남아 있는 안내를 즉시 숨깁니다.
+	OnPromptChanged.Broadcast(FText::GetEmpty());
+}
+
 /*
 private
 */
