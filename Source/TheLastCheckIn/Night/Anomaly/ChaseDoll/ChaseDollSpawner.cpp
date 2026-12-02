@@ -1,6 +1,6 @@
-﻿#include "Scare/ChaseDoll/ChaseDollSpawner.h"
+﻿#include "Night/Anomaly/ChaseDoll/ChaseDollSpawner.h"
 
-#include "Scare/ChaseDoll/ChaseDoll.h"
+#include "Night/Anomaly/ChaseDoll/ChaseDoll.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/AudioComponent.h"
 #include "Components/CapsuleComponent.h"
