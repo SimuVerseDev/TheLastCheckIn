@@ -289,6 +289,20 @@ bool UShopPlacementComponent::PurchaseAndPlace(
 	const bool bWantsBell =
 		Row->PlacementMode == EShopPlacementMode::BellBoard;
 
+	const UClass* RowClass = bWantsBell || Row->ActorClass.IsNull() ? nullptr : Row->ActorClass.LoadSynchronous();
+	const bool bToHand = RowClass && RowClass->IsChildOf<AHorseshoeActor>();
+	if (bToHand)
+	{
+		const UHKCarryComponent* Carry = PC->GetPawn()->FindComponentByClass<UHKCarryComponent>();
+		if (!Carry || Carry->IsCarrying())
+		{
+			Error = NSLOCTEXT(
+				"Shop", "HandsFull",
+				"손에 든 물건을 먼저 내려놓으세요.");
+			return false;
+		}
+	}
+
 	UBellBoardPlacementComponent* Board = nullptr;
 
 	// 차감 전에 사용할 보드, 카메라, 빈자리를 검사합니다.
@@ -345,7 +359,7 @@ bool UShopPlacementComponent::PurchaseAndPlace(
 		return false;
 	}
 
-	if (!bWantsBell && Purchase->GetPendingClass() && Purchase->GetPendingClass()->IsChildOf<AHorseshoeActor>())
+	if (bToHand)
 	{
 		return PurchaseToHand(PC, ShopToClose, Error);
 	}
