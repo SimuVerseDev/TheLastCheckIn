@@ -248,27 +248,93 @@ void ACuttingBoardStation::CutCurrentFood()
 	OnFoodCut.Broadcast(CutFood);
 }
 
+AActor* ACuttingBoardStation::FindUseTarget(AActor* Interactor) const
+{
+	if (!IsValid(Interactor))
+	{
+		return nullptr;
+	}
+
+	AFoodItemActor* Food = GetFood();
+	if (IsValid(Food) && IInteractable::Execute_CanUse(Food, Interactor))
+	{
+		return Food;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World || !IsValid(InteractionBounds.Get()))
+	{
+		return nullptr;
+	}
+
+	// 도마 위에 놓인 물건은 InteractionBounds에 가려 시선이 닿지 않으므로 범위 안을 직접 찾는다.
+	// 위로 조금 솟은 물건도 잡히도록 높이를 약간 넉넉하게 잡는다.
+	const FVector Center = InteractionBounds->GetComponentLocation();
+	const FVector Extent = InteractionBounds->GetScaledBoxExtent() + FVector(0.0, 0.0, 4.0);
+
+	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(CuttingBoardUseTarget), false, this);
+	QueryParams.AddIgnoredActor(Interactor);
+
+	TArray<FOverlapResult> Overlaps;
+	World->OverlapMultiByObjectType(
+		Overlaps,
+		Center,
+		InteractionBounds->GetComponentQuat(),
+		FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllDynamicObjects),
+		FCollisionShape::MakeBox(Extent),
+		QueryParams);
+
+	AActor* Best = nullptr;
+	double BestDistSq = TNumericLimits<double>::Max();
+
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		AActor* Candidate = Overlap.GetActor();
+		if (!IsValid(Candidate)
+			|| Candidate == this
+			|| Candidate->IsA<ACuttingBoardStation>()
+			|| !Candidate->Implements<UInteractable>()
+			|| !IInteractable::Execute_CanUse(Candidate, Interactor))
+		{
+			continue;
+		}
+
+		const double DistSq = FVector::DistSquared(Candidate->GetActorLocation(), Center);
+		if (DistSq < BestDistSq)
+		{
+			BestDistSq = DistSq;
+			Best = Candidate;
+		}
+	}
+
+	return Best;
+}
+
 bool ACuttingBoardStation::CanUse_Implementation(AActor* Interactor) const
 {
-	AFoodItemActor* Food = GetFood();
-
-	// InteractionBounds가 음식을 가리므로 음식의 집기 기능을 대신 호출한다.
-	return IsValid(Interactor)
-		&& IsValid(Food)
-		&& IInteractable::Execute_CanUse(Food, Interactor);
+	// InteractionBounds가 도마 위 물건을 가리므로 그 물건의 집기 기능을 대신 호출한다.
+	return FindUseTarget(Interactor) != nullptr;
 }
 
 FText ACuttingBoardStation::GetUsePrompt_Implementation(AActor* Interactor) const
 {
-	return TakePrompt;
+	AActor* Target = FindUseTarget(Interactor);
+	if (!IsValid(Target) || Target == GetFood())
+	{
+		return TakePrompt;
+	}
+
+	// 칼·그릇 등은 그 물건의 안내 문구를 그대로 보여 준다.
+	return IInteractable::Execute_GetUsePrompt(Target, Interactor);
 }
 
 bool ACuttingBoardStation::Use_Implementation(AActor* Interactor)
 {
-	if (!CanUse_Implementation(Interactor))
+	AActor* Target = FindUseTarget(Interactor);
+	if (!IsValid(Target))
 	{
 		return false;
 	}
 
-	return IInteractable::Execute_Use(GetFood(), Interactor);
+	return IInteractable::Execute_Use(Target, Interactor);
 }

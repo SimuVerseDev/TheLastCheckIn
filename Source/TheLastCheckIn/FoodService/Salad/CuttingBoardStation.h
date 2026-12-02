@@ -30,7 +30,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnFoodCut, AFoodItemActor*, CutFood
 /*
 원재료를 든 채 E를 누르면 도마 위에 올린다.
 칼(UKitchenKnifeComponent)을 든 채 도마 위 재료를 바라보고 E를 누르면 손질본으로 교체된다.
-좌클릭으로 도마 위 음식을 꺼낸다.
+좌클릭으로 도마 위 음식을 꺼낸다. 칸에 음식이 없으면 도마 위에 놓인 다른 물건(칼, 그릇 등)을 집는다.
 InteractionBounds가 음식을 감싸므로 음식을 바라봐도 도마가 선택된다.
 */
 UCLASS()
@@ -116,6 +116,10 @@ private:
 	bool CanCut(AActor* Interactor) const;
 
 	void CutCurrentFood();
+
+	// 좌클릭으로 집을 대상. 도마 칸의 음식이 우선이고, 없으면 InteractionBounds 안에 놓인
+	// 집을 수 있는 다른 물건(칼, 그릇, 칸에 못 들어간 음식 등) 중 가장 가까운 것을 고른다.
+	AActor* FindUseTarget(AActor* Interactor) const;
 
 	// SnapArea 안의 손질 가능한 원재료를 찾아 빈 도마에 올린다.
 	void TryAutoSnap();
