@@ -43,14 +43,14 @@ AFallObjectActor::AFallObjectActor()
 	IntactMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("IntactMesh"));
 	IntactMesh->SetupAttachment(Root);
 	IntactMesh->SetCollisionProfileName(UCollisionProfile::PhysicsActor_ProfileName);
-	IntactMesh->SetMassOverrideInKg(NAME_None, IntactMassKg, true);
+	IntactMesh->BodyInstance.SetMassOverride(IntactMassKg, true); // 생성자에선 값만 - 실제 적용은 BeginPlay
 	IntactMesh->BodyInstance.bStartAwake = false;
 
 	// 떨어지는 동안 물리로 쓰러졌다가 SettleTime 뒤 그 자리에 고정
 	BrokenMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BrokenMesh"));
 	BrokenMesh->SetupAttachment(Root);
 	BrokenMesh->SetCollisionProfileName(UCollisionProfile::PhysicsActor_ProfileName);
-	BrokenMesh->SetMassOverrideInKg(NAME_None, IntactMassKg, true);
+	BrokenMesh->BodyInstance.SetMassOverride(IntactMassKg, true);
 
 	// 빈 자리 표시 - 평소엔 숨김, 충돌·그림자 없음
 	SlotHintMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SlotHintMesh"));
