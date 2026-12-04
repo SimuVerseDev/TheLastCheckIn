@@ -1,3 +1,4 @@
 # The Hotel DIVINE
 
-<img width="1672" height="941" alt="f8bcbadb-3137-48b0-b66e-fdea932ccc4c" src="https://github.com/user-attachments/assets/1513159e-a4e0-4923-a400-3ce2c5d7b161" />
+<img width="1008" height="579" alt="image" src="https://github.com/user-attachments/assets/39a3b344-346d-4b3d-8962-728d4e811689" />
+
