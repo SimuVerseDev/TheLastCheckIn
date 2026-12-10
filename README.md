@@ -1,4 +1,8 @@
 <p align="center">
+  <img width="1008" height="579" alt="image" src="https://github.com/user-attachments/assets/39a3b344-346d-4b3d-8962-728d4e811689" />
+</p>
+
+<p align="center">
   <a href="https://youtu.be/JEykfpt5bxg">
     <img width="1008" alt="HOTEL DIVINE 플레이 영상" src="https://img.youtube.com/vi/JEykfpt5bxg/maxresdefault.jpg" />
   </a>
