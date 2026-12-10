@@ -5,7 +5,7 @@
 
 ATitlePlayerController::ATitlePlayerController()
 {
-	static ConstructorHelpers::FClassFinder<UUserWidget> TitleWidgetFinder(TEXT("/Game/UI/Title/WBP_Title"));
+	static ConstructorHelpers::FClassFinder<UUserWidget> TitleWidgetFinder(TEXT("/Game/Core/UI/Title/WBP_Title"));
 	if (TitleWidgetFinder.Succeeded())
 	{
 		TitleWidgetClass = TitleWidgetFinder.Class;

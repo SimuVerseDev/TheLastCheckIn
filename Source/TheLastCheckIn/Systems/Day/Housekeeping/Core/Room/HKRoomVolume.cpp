@@ -33,7 +33,7 @@ AHKRoomVolume::AHKRoomVolume()
 	Bounds->SetGenerateOverlapEvents(true);
 	Bounds->ShapeColor = FColor(80, 200, 255);
 
-	static ConstructorHelpers::FClassFinder<AHKStainActor> StainFinder(TEXT("/Game/HouseKeeping/Blueprints/BP_HK_Stain"));
+	static ConstructorHelpers::FClassFinder<AHKStainActor> StainFinder(TEXT("/Game/Systems/Day/HouseKeeping/Blueprints/BP_HK_Stain"));
 	if (StainFinder.Succeeded())
 	{
 		StainClass = StainFinder.Class;
@@ -42,8 +42,8 @@ AHKRoomVolume::AHKRoomVolume()
 	/*
 	sound
 	*/
-	static ConstructorHelpers::FObjectFinder<USoundBase> MilestoneFinder(TEXT("/Game/HouseKeeping/Sounds/SW_HK_CleanMilestone"));
-	static ConstructorHelpers::FObjectFinder<USoundBase> FullFinder(TEXT("/Game/HouseKeeping/Sounds/SW_HK_Clean100"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> MilestoneFinder(TEXT("/Game/Systems/Day/HouseKeeping/Sounds/SW_HK_CleanMilestone"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> FullFinder(TEXT("/Game/Systems/Day/HouseKeeping/Sounds/SW_HK_Clean100"));
 	if (MilestoneFinder.Succeeded())
 	{
 		CleanlinessSounds.Add(60, MilestoneFinder.Object);

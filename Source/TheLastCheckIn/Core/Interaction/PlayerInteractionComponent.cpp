@@ -17,12 +17,12 @@
 UPlayerInteractionComponent::UPlayerInteractionComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
-	static ConstructorHelpers::FObjectFinder<UInputAction> InteractFinder(TEXT("/Game/Input/Actions/IA_Interact.IA_Interact"));
+	static ConstructorHelpers::FObjectFinder<UInputAction> InteractFinder(TEXT("/Game/Core/Input/Actions/IA_Interact.IA_Interact"));
 	if (InteractFinder.Succeeded())
 	{
 		InteractAction = InteractFinder.Object;
 	}
-	static ConstructorHelpers::FObjectFinder<UInputAction> UseFinder(TEXT("/Game/Input/Actions/IA_Use.IA_Use"));
+	static ConstructorHelpers::FObjectFinder<UInputAction> UseFinder(TEXT("/Game/Core/Input/Actions/IA_Use.IA_Use"));
 	if (UseFinder.Succeeded())
 	{
 		UseAction = UseFinder.Object;

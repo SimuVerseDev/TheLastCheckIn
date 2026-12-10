@@ -115,7 +115,7 @@ bool FShopCatalogTest::RunTest(const FString& Parameters)
 	Row.Price = 7;
 	Table->AddRow(TEXT("Tool"), Row);
 	TGuardValue<TSoftObjectPtr<UDataTable>> Catalog(GetMutableDefault<UShopSettings>()->ProductTable, TSoftObjectPtr<UDataTable>(Table));
-	auto Class = LoadClass<UDesktopSurfaceWidget>(nullptr, TEXT("/Game/Desktop/UI/WBP_Desktop.WBP_Desktop_C"));
+	auto Class = LoadClass<UDesktopSurfaceWidget>(nullptr, TEXT("/Game/Systems/Day/Desktop/UI/WBP_Desktop.WBP_Desktop_C"));
 	if (!TestNotNull(TEXT("Desktop class loads"), Class)) return false;
 	auto* Widget = CreateWidget<UDesktopSurfaceWidget>(GEditor->GetEditorWorldContext().World(), Class);
 	const auto Slate = Widget->TakeWidget();

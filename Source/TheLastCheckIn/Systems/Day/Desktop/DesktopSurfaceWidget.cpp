@@ -86,7 +86,7 @@ UTextBlock* UDesktopSurfaceWidget::Label(UCanvasPanel* P, const FString& T, floa
 	auto* L = WidgetTree->ConstructWidget<UTextBlock>();
 	L->SetText(FText::FromString(T));
 	L->SetFont(FSlateFontInfo(
-		LoadObject<UFont>(nullptr,TEXT("/Game/Desktop/Fonts/BMEuljiro10yearslater_Font.BMEuljiro10yearslater_Font")),
+		LoadObject<UFont>(nullptr,TEXT("/Game/Systems/Day/Desktop/Fonts/BMEuljiro10yearslater_Font.BMEuljiro10yearslater_Font")),
 		Size));
 	L->SetColorAndOpacity(FSlateColor(FLinearColor::FromSRGBColor(FColor(164, 106, 70))));
 	L->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -110,7 +110,7 @@ UDesktopActionButton* UDesktopSurfaceWidget::Button(UCanvasPanel* P, const FStri
 	auto* L = WidgetTree->ConstructWidget<UTextBlock>();
 	L->SetText(FText::FromString(T));
 	L->SetFont(FSlateFontInfo(
-		LoadObject<UFont>(nullptr,TEXT("/Game/Desktop/Fonts/BMEuljiro10yearslater_Font.BMEuljiro10yearslater_Font")),
+		LoadObject<UFont>(nullptr,TEXT("/Game/Systems/Day/Desktop/Fonts/BMEuljiro10yearslater_Font.BMEuljiro10yearslater_Font")),
 		Size));
 	L->SetColorAndOpacity(FSlateColor(FLinearColor::FromSRGBColor(FColor(164, 106, 70))));
 	B->AddChild(L);
@@ -666,7 +666,7 @@ bool UDesktopSurfaceWidget::InstallLayout(UObject* Object, int32 Mode)
 			{
 				auto Font = T->GetFont();
 				Font.FontObject = LoadObject<UFont>(
-					nullptr,TEXT("/Game/Desktop/Fonts/BMEuljiro10yearslater_Font.BMEuljiro10yearslater_Font"));
+					nullptr,TEXT("/Game/Systems/Day/Desktop/Fonts/BMEuljiro10yearslater_Font.BMEuljiro10yearslater_Font"));
 				T->SetFont(Font);
 				T->SetColorAndOpacity(FSlateColor(FLinearColor::FromSRGBColor(FColor(164, 106, 70))));
 			}
