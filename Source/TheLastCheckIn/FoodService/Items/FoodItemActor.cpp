@@ -2,7 +2,7 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "FoodService/Placement/FoodSnapSlotComponent.h"
-#include "Housekeeping/Core/Carry/HKCarryComponent.h"
+#include "Systems/Day/Housekeeping/Core/Carry/HKCarryComponent.h"
 
 AFoodItemActor::AFoodItemActor()
 {

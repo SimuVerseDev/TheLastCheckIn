@@ -9,7 +9,7 @@
 #include "NavigationSystem.h"
 #include "NavigationData.h"
 #include "NavFilters/NavigationQueryFilter.h"
-#include "Housekeeping/Core/Dirt/HKPlacementDirtComponent.h"
+#include "Systems/Day/Housekeeping/Core/Dirt/HKPlacementDirtComponent.h"
 
 AThrowableDecoration::AThrowableDecoration()
 {

@@ -7,7 +7,7 @@
 #include "FoodService/Placement/FoodPlacement.h"
 #include "FoodService/Placement/FoodSnapSlotComponent.h"
 #include "FoodService/Pool/FoodPoolSubsystem.h"
-#include "Housekeeping/Core/Carry/HKCarryComponent.h"
+#include "Systems/Day/Housekeeping/Core/Carry/HKCarryComponent.h"
 
 AServingDishActor::AServingDishActor()
 {

@@ -15,9 +15,9 @@
 #include "GameFramework/PawnMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Guests/GuestCharacter.h"
-#include "Housekeeping/Core/Carry/HKCarryComponent.h"
+#include "Systems/Day/Housekeeping/Core/Carry/HKCarryComponent.h"
 #include "InputCoreTypes.h"
-#include "Phone/UI/PhoneSubtitleWidget.h"
+#include "Systems/Day/Phone/UI/PhoneSubtitleWidget.h"
 
 UDinnerOrderInteractionComponent::UDinnerOrderInteractionComponent()
 {
