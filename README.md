@@ -1,13 +1,13 @@
-<h1 align="center">The Hotel DIVINE</h1>
-
 <p align="center">
-  <img width="1008" height="579" alt="image" src="https://github.com/user-attachments/assets/39a3b344-346d-4b3d-8962-728d4e811689" />
+  <a href="https://youtu.be/JEykfpt5bxg">
+    <img width="1008" alt="HOTEL DIVINE 플레이 영상" src="https://img.youtube.com/vi/JEykfpt5bxg/maxresdefault.jpg" />
+  </a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Unreal%20Engine%205-0E1128?style=for-the-badge&logo=unrealengine&logoColor=white"/>
-  <img src="https://img.shields.io/badge/C++-00599C?style=for-the-badge&logo=cplusplus&logoColor=white"/>
-  <img src="https://img.shields.io/badge/Git%20LFS-F05032?style=for-the-badge&logo=git&logoColor=white"/>
+  <a href="https://youtu.be/JEykfpt5bxg">
+    <img src="https://img.shields.io/badge/YouTube-플레이%20영상%20보기-FF0000?style=for-the-badge&logo=youtube&logoColor=white"/>
+  </a>
 </p>
 
 <p align="center"><i>호텔 운영 × 심리 공포 — 주인이 사라진 호텔을 지켜내는 1인칭 시뮬레이션 게임</i></p>
