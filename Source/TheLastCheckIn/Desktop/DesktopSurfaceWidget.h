@@ -77,6 +77,14 @@ private:
 	UPROPERTY(Transient)
 	TMap<int32, TObjectPtr<UImage>> RoomDoors;
 	UPROPERTY(Transient)
+	TMap<int32, TObjectPtr<UTextBlock>> RoomCapacityTexts;
+	UPROPERTY(Transient)
+	TMap<int32, TObjectPtr<UTextBlock>> RoomRateTexts;
+	UPROPERTY(Transient)
+	TMap<int32, TObjectPtr<UTextBlock>> RoomStatusTexts;
+	UPROPERTY(Transient)
+	TObjectPtr<UDesktopSurfaceWidget> RoomPageWidget;
+	UPROPERTY(Transient)
 	TObjectPtr<class UDataTable> ShopTable;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> ShopMessage;

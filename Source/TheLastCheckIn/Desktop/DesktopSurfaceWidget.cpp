@@ -50,7 +50,7 @@ namespace
 	{
 		FSlateBrush B;
 		B.SetResourceObject(
-			LoadObject<UTexture2D>(nullptr, *(FString(TEXT("/Game/Desktop/Art/")) + Name + TEXT(".") + Name)));
+			LoadObject<UTexture2D>(nullptr, *(FString(TEXT("/Game/Systems/Day/Desktop/Art/")) + Name + TEXT(".") + Name)));
 		B.DrawAs = ESlateBrushDrawType::Image;
 		return B;
 	}
@@ -204,6 +204,10 @@ void UDesktopSurfaceWidget::BuildPage()
 	if (!Page) return;
 	Page->ClearChildren();
 	RoomDoors.Reset();
+	RoomCapacityTexts.Reset();
+	RoomRateTexts.Reset();
+	RoomStatusTexts.Reset();
+	RoomPageWidget = nullptr;
 	ShopProductIds.Reset();
 	ShopMessage = nullptr;
 	ShopTable = nullptr;
@@ -233,12 +237,17 @@ void UDesktopSurfaceWidget::BuildPage()
 	if (LayoutMode == 0 && SelectedMenu == 0 && SelectedSub == 0 && GetWorld() && GetWorld()->IsGameWorld())
 	{
 		auto Class = LoadClass<UDesktopSurfaceWidget>(
-			nullptr,TEXT("/Game/Desktop/UI/WBP_RoomManagement.WBP_RoomManagement_C"));
+			nullptr,TEXT("/Game/Systems/Day/Desktop/UI/WBP_RoomManagement.WBP_RoomManagement_C"));
 		if (Class)
 		{
 			auto* RoomsWidget = CreateWidget<UDesktopSurfaceWidget>(GetOwningPlayer(), Class);
-			Place(Page, RoomsWidget, 0, 0, 1850, 695);
-			return;
+			if (RoomsWidget)
+			{
+				RoomsWidget->LayoutMode = 1;
+				RoomPageWidget = RoomsWidget;
+				Place(Page, RoomsWidget, 0, 0, 1850, 695);
+				return;
+			}
 		}
 	}
 	if (LayoutMode == 0 && SelectedMenu == 1)
@@ -304,9 +313,12 @@ void UDesktopSurfaceWidget::BuildPage()
 				RoomDoors.Add(
 					Number, Picture(Card, Assigned ? TEXT("DoorClosed") : TEXT("DoorOpen"), 220, 55, 146, 199));
 				Label(Card, FString::Printf(TEXT("%d호"), Number), 30, 50, 180, 45, 25);
-				Label(Card, FString::Printf(TEXT("%d인"), R ? R->GetCapacity() : 2), 120, 278, 100, 60, 30);
+				RoomCapacityTexts.Add(Number,
+					Label(Card, FString::Printf(TEXT("%d인"), R ? R->GetCapacity() : 2), 120, 278, 100, 60, 30));
 				Label(Card,TEXT("—"), 280, 278, 95, 60, 30);
-				Label(Card, R ? FString::Printf(TEXT("%.0f"), R->GetBaseRoomRate()) : TEXT("—"), 440, 278, 120, 60, 30);
+				RoomRateTexts.Add(Number,
+					Label(Card, R ? FString::Printf(TEXT("%.0f"), R->GetBaseRoomRate()) : TEXT("—"), 440, 278, 120, 60, 30));
+				RoomStatusTexts.Add(Number, Label(Card, TEXT(""), 390, 14, 180, 45, 23));
 			}
 			else if (Guests)
 			{
@@ -502,7 +514,39 @@ void UDesktopSurfaceWidget::RefreshData()
 					FText::FromString(
 						FString::Printf(TEXT("%d일차  %02d : %02d"), C->GetDay(), C->GetHour(), C->GetMinute())));
 	}
-	// Update room availability without rebuilding the scroll list or moving focus.
+	// Room data is independent of whether the player is currently checking in a guest.
+	const bool bRoomPage = LayoutMode == 1 || (LayoutMode == 0 && SelectedMenu == 0 && SelectedSub == 0);
+	if (bRoomPage && !RoomPageWidget && GetWorld() && GetWorld()->IsGameWorld())
+	{
+		TArray<ARoomActor*> Rooms;
+		RoomQuery::GetRooms(GetWorld(), Rooms);
+		Rooms.RemoveAll([](const ARoomActor* Room) { return !Room->IsUnlocked(); });
+		// Only rebuild when list membership changes, preserving scrolling during status updates.
+		const bool bListChanged = Rooms.Num() != RoomDoors.Num()
+			|| Rooms.ContainsByPredicate([this](const ARoomActor* Room)
+			{
+				return !RoomDoors.Contains(Room->GetRoomNumber());
+			});
+		if (bListChanged) BuildPage();
+		for (const ARoomActor* Room : Rooms)
+		{
+			const int32 Number = Room->GetRoomNumber();
+			const ERoomState State = Room->GetRoomState();
+			const bool bAssigned = State == ERoomState::Assigned || State == ERoomState::Occupied;
+			if (auto* Door = RoomDoors.Find(Number))
+				(*Door)->SetBrush(Art(bAssigned ? TEXT("DoorClosed") : TEXT("DoorOpen")));
+			if (auto* Capacity = RoomCapacityTexts.Find(Number))
+				(*Capacity)->SetText(FText::FromString(FString::Printf(TEXT("%d인"), Room->GetCapacity())));
+			if (auto* Rate = RoomRateTexts.Find(Number))
+				(*Rate)->SetText(FText::AsNumber(FMath::RoundToInt(Room->GetBaseRoomRate())));
+			if (auto* Status = RoomStatusTexts.Find(Number))
+				(*Status)->SetText(State == ERoomState::Occupied
+					? NSLOCTEXT("Desktop", "RoomOccupied", "투숙 중")
+					: (bAssigned ? NSLOCTEXT("Desktop", "RoomAssigned", "배정 완료")
+						: NSLOCTEXT("Desktop", "RoomAvailable", "미배정")));
+		}
+	}
+	// Check-in only controls whether the room can be selected, not its displayed state.
 	if (WidgetTree)
 		WidgetTree->ForEachWidget([this](UWidget* W)
 		{
@@ -512,9 +556,6 @@ void UDesktopSurfaceWidget::RefreshData()
 					bool E = false, A = false, S = false;
 					if (auto* CI = CheckIn())CI->GetRoomStatus(B->Action - 1000, E, A, S);
 					B->SetIsEnabled(S);
-					if (auto* Door = RoomDoors.Find(B->Action - 1000))
-						(*Door)->SetBrush(
-							Art(A ? TEXT("DoorClosed") : TEXT("DoorOpen")));
 				}
 		});
 }
@@ -524,6 +565,7 @@ void UDesktopSurfaceWidget::SelectPage(int32 M, int32 S)
 	SelectedMenu = FMath::Clamp(M, 0, 6);
 	SelectedSub = FMath::Clamp(S, 0, 1);
 	BuildPage();
+	RefreshData();
 }
 
 void UDesktopSurfaceWidget::HandleAction(int32 A)
