@@ -1,16 +1,14 @@
-<p align="center">
-  <img width="1008" height="579" alt="image" src="https://github.com/user-attachments/assets/39a3b344-346d-4b3d-8962-728d4e811689" />
-</p>
+<h1 align="center">The Hotel DIVINE</h1>
 
 <p align="center">
   <a href="https://youtu.be/JEykfpt5bxg">
-    <img width="1008" alt="HOTEL DIVINE 플레이 영상" src="https://img.youtube.com/vi/JEykfpt5bxg/maxresdefault.jpg" />
+    <img width="1008" alt="HOTEL DIVINE 플레이 영상 보기" src="https://github.com/user-attachments/assets/39a3b344-346d-4b3d-8962-728d4e811689" />
   </a>
 </p>
 
 <p align="center">
   <a href="https://youtu.be/JEykfpt5bxg">
-    <img src="https://img.shields.io/badge/YouTube-플레이%20영상%20보기-FF0000?style=for-the-badge&logo=youtube&logoColor=white"/>
+    <img src="https://img.shields.io/badge/▶%20Watch%20Gameplay-FF0000?style=for-the-badge&logo=youtube&logoColor=white"/>
   </a>
 </p>
 
