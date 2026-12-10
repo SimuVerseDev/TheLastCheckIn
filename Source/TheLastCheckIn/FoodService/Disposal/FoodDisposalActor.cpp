@@ -10,8 +10,8 @@
 #include "FoodService/Items/ServingDishActor.h"
 #include "FoodService/Pool/FoodPoolSubsystem.h"
 #include "FoodService/Pool/ServingDishPoolSubsystem.h"
-#include "Housekeeping/Core/Carry/HKCarryComponent.h"
-#include "Housekeeping/Core/Carry/HKPhysicsPickupActor.h"
+#include "Systems/Day/Housekeeping/Core/Carry/HKCarryComponent.h"
+#include "Systems/Day/Housekeeping/Core/Carry/HKPhysicsPickupActor.h"
 
 AFoodDisposalActor::AFoodDisposalActor()
 {

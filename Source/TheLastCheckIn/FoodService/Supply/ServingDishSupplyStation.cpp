@@ -5,7 +5,7 @@
 #include "Engine/World.h"
 #include "FoodService/Items/ServingDishActor.h"
 #include "FoodService/Pool/ServingDishPoolSubsystem.h"
-#include "Housekeeping/Core/Carry/HKCarryComponent.h"
+#include "Systems/Day/Housekeeping/Core/Carry/HKCarryComponent.h"
 
 AServingDishSupplyStation::AServingDishSupplyStation()
 {

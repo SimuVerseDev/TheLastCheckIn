@@ -1,7 +1,7 @@
 #include "FoodService/Cereal/MilkCartonComponent.h"
 
 #include "GameFramework/Actor.h"
-#include "Housekeeping/Core/Carry/HKCarryComponent.h"
+#include "Systems/Day/Housekeeping/Core/Carry/HKCarryComponent.h"
 
 UMilkCartonComponent::UMilkCartonComponent()
 {

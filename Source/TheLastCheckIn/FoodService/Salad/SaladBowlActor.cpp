@@ -8,7 +8,7 @@
 #include "FoodService/Items/ServingDishActor.h"
 #include "FoodService/Pool/ServingDishPoolSubsystem.h"
 #include "FoodService/Pool/FoodPoolSubsystem.h"
-#include "Housekeeping/Core/Carry/HKCarryComponent.h"
+#include "Systems/Day/Housekeeping/Core/Carry/HKCarryComponent.h"
 
 ASaladBowlActor::ASaladBowlActor()
 {

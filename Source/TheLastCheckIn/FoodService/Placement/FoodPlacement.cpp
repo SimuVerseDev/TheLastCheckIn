@@ -4,7 +4,7 @@
 #include "FoodService/Items/FoodItemActor.h"
 #include "FoodService/Items/FoodPlateActor.h"
 #include "FoodService/Placement/FoodSnapSlotComponent.h"
-#include "Housekeeping/Core/Carry/HKCarryComponent.h"
+#include "Systems/Day/Housekeeping/Core/Carry/HKCarryComponent.h"
 
 AFoodItemActor* FoodPlacement::GetHeldFood(AActor* Interactor)
 {

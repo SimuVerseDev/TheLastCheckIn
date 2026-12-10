@@ -10,8 +10,8 @@
 #include "Blueprint/UserWidget.h"
 #include "TheLastCheckIn.h"
 #include "Widgets/Input/SVirtualJoystick.h"
-#include "Night/NightFlowComponent.h"
-#include "Shop/ShopPlacementComponent.h"
+#include "Systems/Night/Night/NightFlowComponent.h"
+#include "Systems/Day/Shop/ShopPlacementComponent.h"
 
 ATheLastCheckInPlayerController::ATheLastCheckInPlayerController()
 {

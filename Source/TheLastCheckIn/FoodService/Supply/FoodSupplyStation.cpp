@@ -10,7 +10,7 @@
 #include "FoodService/Data/FoodDefinition.h"
 #include "FoodService/Items/FoodItemActor.h"
 #include "FoodService/Pool/FoodPoolSubsystem.h"
-#include "Housekeeping/Core/Carry/HKCarryComponent.h"
+#include "Systems/Day/Housekeeping/Core/Carry/HKCarryComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
 AFoodSupplyStation::AFoodSupplyStation()

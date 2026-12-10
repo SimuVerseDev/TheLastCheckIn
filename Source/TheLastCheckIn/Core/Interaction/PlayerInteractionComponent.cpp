@@ -1,7 +1,7 @@
 ﻿#include "Core/Interaction/PlayerInteractionComponent.h"
 #include "Core/Interaction/InteractionExtension.h"
 #include "Core/Interaction/Interactable.h"
-#include "Housekeeping/Core/Carry/HKCarryComponent.h"
+#include "Systems/Day/Housekeeping/Core/Carry/HKCarryComponent.h"
 #include "Components/InputComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -11,7 +11,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "UObject/ConstructorHelpers.h"
-#include "Memo/MemoNotebookActor.h"
+#include "Systems/Day/Memo/MemoNotebookActor.h"
 #include "InputCoreTypes.h"
 
 UPlayerInteractionComponent::UPlayerInteractionComponent()
