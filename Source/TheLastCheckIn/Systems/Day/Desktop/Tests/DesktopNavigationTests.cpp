@@ -12,7 +12,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDesktopNavigationTest, "TheLastCheckIn.Desktop
 
 bool FDesktopNavigationTest::RunTest(const FString&)
 {
-	auto Class = LoadClass<UDesktopSurfaceWidget>(nullptr,TEXT("/Game/Desktop/UI/WBP_Desktop.WBP_Desktop_C"));
+	auto Class = LoadClass<UDesktopSurfaceWidget>(nullptr,TEXT("/Game/Systems/Day/Desktop/UI/WBP_Desktop.WBP_Desktop_C"));
 	if (!TestNotNull(TEXT("Desktop asset loads"), Class))return false;
 	auto* W = CreateWidget<UDesktopSurfaceWidget>(GEditor->GetEditorWorldContext().World(), Class);
 	W->TakeWidget();

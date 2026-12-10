@@ -19,7 +19,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMemoReaderWidgetTest, "TheLastCheckIn.Memo.Rea
 bool FMemoReaderWidgetTest::RunTest(const FString&)
 {
     UClass* Class = LoadClass<UMemoBoardWidget>(nullptr,
-        TEXT("/Game/Memo/UI/WBP_MemoReader_01.WBP_MemoReader_01_C"));
+        TEXT("/Game/Systems/Day/Memo/UI/WBP_MemoReader_01.WBP_MemoReader_01_C"));
     if (!TestNotNull(TEXT("Reader blueprint loads"), Class)) return false;
     UMemoBoardWidget* UI = CreateWidget<UMemoBoardWidget>(GEditor->GetEditorWorldContext().World(), Class);
     if (!TestNotNull(TEXT("Reader instance created"), UI)) return false;

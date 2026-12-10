@@ -50,7 +50,7 @@ namespace
 	{
 		FSlateBrush B;
 		B.SetResourceObject(
-			LoadObject<UTexture2D>(nullptr, *(FString(TEXT("/Game/Desktop/Art/")) + Name + TEXT(".") + Name)));
+			LoadObject<UTexture2D>(nullptr, *(FString(TEXT("/Game/Systems/Day/Desktop/Art/")) + Name + TEXT(".") + Name)));
 		B.DrawAs = ESlateBrushDrawType::Image;
 		return B;
 	}
@@ -86,7 +86,7 @@ UTextBlock* UDesktopSurfaceWidget::Label(UCanvasPanel* P, const FString& T, floa
 	auto* L = WidgetTree->ConstructWidget<UTextBlock>();
 	L->SetText(FText::FromString(T));
 	L->SetFont(FSlateFontInfo(
-		LoadObject<UFont>(nullptr,TEXT("/Game/Desktop/Fonts/BMEuljiro10yearslater_Font.BMEuljiro10yearslater_Font")),
+		LoadObject<UFont>(nullptr,TEXT("/Game/Systems/Day/Desktop/Fonts/BMEuljiro10yearslater_Font.BMEuljiro10yearslater_Font")),
 		Size));
 	L->SetColorAndOpacity(FSlateColor(FLinearColor::FromSRGBColor(FColor(164, 106, 70))));
 	L->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -110,7 +110,7 @@ UDesktopActionButton* UDesktopSurfaceWidget::Button(UCanvasPanel* P, const FStri
 	auto* L = WidgetTree->ConstructWidget<UTextBlock>();
 	L->SetText(FText::FromString(T));
 	L->SetFont(FSlateFontInfo(
-		LoadObject<UFont>(nullptr,TEXT("/Game/Desktop/Fonts/BMEuljiro10yearslater_Font.BMEuljiro10yearslater_Font")),
+		LoadObject<UFont>(nullptr,TEXT("/Game/Systems/Day/Desktop/Fonts/BMEuljiro10yearslater_Font.BMEuljiro10yearslater_Font")),
 		Size));
 	L->SetColorAndOpacity(FSlateColor(FLinearColor::FromSRGBColor(FColor(164, 106, 70))));
 	B->AddChild(L);
@@ -233,7 +233,7 @@ void UDesktopSurfaceWidget::BuildPage()
 	if (LayoutMode == 0 && SelectedMenu == 0 && SelectedSub == 0 && GetWorld() && GetWorld()->IsGameWorld())
 	{
 		auto Class = LoadClass<UDesktopSurfaceWidget>(
-			nullptr,TEXT("/Game/Desktop/UI/WBP_RoomManagement.WBP_RoomManagement_C"));
+			nullptr,TEXT("/Game/Systems/Day/Desktop/UI/WBP_RoomManagement.WBP_RoomManagement_C"));
 		if (Class)
 		{
 			auto* RoomsWidget = CreateWidget<UDesktopSurfaceWidget>(GetOwningPlayer(), Class);
@@ -613,7 +613,7 @@ bool UDesktopSurfaceWidget::InstallLayout(UObject* Object, int32 Mode)
 			{
 				auto Font = T->GetFont();
 				Font.FontObject = LoadObject<UFont>(
-					nullptr,TEXT("/Game/Desktop/Fonts/BMEuljiro10yearslater_Font.BMEuljiro10yearslater_Font"));
+					nullptr,TEXT("/Game/Systems/Day/Desktop/Fonts/BMEuljiro10yearslater_Font.BMEuljiro10yearslater_Font"));
 				T->SetFont(Font);
 				T->SetColorAndOpacity(FSlateColor(FLinearColor::FromSRGBColor(FColor(164, 106, 70))));
 			}

@@ -52,7 +52,7 @@ AHKTrashDisposalActor::AHKTrashDisposalActor()
 	/*
 	sound
 	*/
-	static ConstructorHelpers::FObjectFinder<USoundBase> EmptyFinder(TEXT("/Game/HouseKeeping/Sounds/SW_HK_TrashDrop"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> EmptyFinder(TEXT("/Game/Systems/Day/HouseKeeping/Sounds/SW_HK_TrashDrop"));
 	if (EmptyFinder.Succeeded())
 	{
 		EmptySound = EmptyFinder.Object;

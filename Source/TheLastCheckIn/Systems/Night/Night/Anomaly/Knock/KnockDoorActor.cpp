@@ -33,7 +33,7 @@ AKnockDoorActor::AKnockDoorActor()
 		DropPreview->SetStaticMesh(HorseshoeMesh.Object);
 	}
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GhostMaterial(
-		TEXT("/Game/Night/_BP/Knock/M_HorseshoeGhost.M_HorseshoeGhost"));
+		TEXT("/Game/Systems/Night/Night/_BP/Knock/M_HorseshoeGhost.M_HorseshoeGhost"));
 	if (GhostMaterial.Succeeded())
 	{
 		DropPreview->SetMaterial(0, GhostMaterial.Object);

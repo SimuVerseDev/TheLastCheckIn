@@ -19,7 +19,7 @@ UHKWipeComponent::UHKWipeComponent()
 	/*
 	sound
 	*/
-	static ConstructorHelpers::FObjectFinder<USoundBase> WipeFinder(TEXT("/Game/HouseKeeping/Sounds/SW_HK_Wipe"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> WipeFinder(TEXT("/Game/Systems/Day/HouseKeeping/Sounds/SW_HK_Wipe"));
 	if (WipeFinder.Succeeded())
 	{
 		WipeLoopSound = WipeFinder.Object;
