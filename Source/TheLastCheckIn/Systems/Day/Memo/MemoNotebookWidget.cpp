@@ -19,10 +19,10 @@ UMemoNotebookWidget::UMemoNotebookWidget(const FObjectInitializer& ObjectInitial
     : Super(ObjectInitializer)
 {
     static ConstructorHelpers::FObjectFinder<UFont> FontAsset(
-        TEXT("/Game/Desktop/Fonts/NanumSonPyeonJiCe_Font.NanumSonPyeonJiCe_Font"));
+        TEXT("/Game/Systems/Day/Desktop/Fonts/NanumSonPyeonJiCe_Font.NanumSonPyeonJiCe_Font"));
     KoreanFont = FontAsset.Object;
     static ConstructorHelpers::FObjectFinder<UFont> InterfaceFontAsset(
-    TEXT("/Game/Desktop/Fonts/Pretendard-Regular_Font.Pretendard-Regular_Font"));
+    TEXT("/Game/Systems/Day/Desktop/Fonts/Pretendard-Regular_Font.Pretendard-Regular_Font"));
 
     InterfaceFont = InterfaceFontAsset.Object;
 }

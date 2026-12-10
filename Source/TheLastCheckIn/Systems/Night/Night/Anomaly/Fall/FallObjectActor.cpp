@@ -60,7 +60,7 @@ AFallObjectActor::AFallObjectActor()
 	SlotHintMesh->SetVisibility(false);
 
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> HintMaterial(
-		TEXT("/Game/HouseKeeping/Materials/M_HK_TrashHighlight.M_HK_TrashHighlight"));
+		TEXT("/Game/Systems/Day/HouseKeeping/Materials/M_HK_TrashHighlight.M_HK_TrashHighlight"));
 	if (HintMaterial.Succeeded())
 	{
 		SlotHintMaterial = HintMaterial.Object;
