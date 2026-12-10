@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Housekeeping/Core/Carry/HKPhysicsPickupActor.h"
+#include "Systems/Day/Housekeeping/Core/Carry/HKPhysicsPickupActor.h"
 #include "ServingDishActor.generated.h"
 
 class AFoodItemActor;

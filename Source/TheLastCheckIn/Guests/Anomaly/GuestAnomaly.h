@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include "CoreMinimal.h"
-#include "Night/Anomaly/AnomalyBase.h"
+#include "Systems/Night/Night/Anomaly/AnomalyBase.h"
 #include "TimerManager.h"
 #include "GuestAnomaly.generated.h"
 

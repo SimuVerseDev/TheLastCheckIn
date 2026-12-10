@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "Housekeeping/Core/Carry/HKPhysicsPickupActor.h"
+#include "Systems/Day/Housekeeping/Core/Carry/HKPhysicsPickupActor.h"
 #include "ThrowableDecoration.generated.h"
 
 class USkeletalMeshComponent;

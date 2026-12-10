@@ -1,7 +1,7 @@
 ﻿#include "Core/Reputation/HotelReputationSubsystem.h"
 #include "Core/Reputation/ReputationSettings.h"
 #include "Core/GameFlow/HotelPhaseSubsystem.h"
-#include "Night/Settlement/DailySettlementSubsystem.h"
+#include "Systems/Night/Night/Settlement/DailySettlementSubsystem.h"
 
 void UHotelReputationSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {

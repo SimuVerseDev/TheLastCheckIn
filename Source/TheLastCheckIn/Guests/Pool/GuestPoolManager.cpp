@@ -11,7 +11,7 @@
 #include "CollisionShape.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "BehaviorTree/BlackboardData.h"
-#include "CheckIn/CheckInCounter.h"
+#include "Systems/Day/CheckIn/CheckInCounter.h"
 
 AGuestPoolManager::AGuestPoolManager()
 {

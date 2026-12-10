@@ -4,7 +4,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Housekeeping/Core/Carry/HKCarryComponent.h"
+#include "Systems/Day/Housekeeping/Core/Carry/HKCarryComponent.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Core/Time/GameClockSubsystem.h"
@@ -27,8 +27,8 @@
 #include "Guests/GuestCharacter.h"
 #include "Guests/Party/GuestParty.h"
 #include "NavigationSystem.h"
-#include "Rooms/RoomActor.h"
-#include "Tutorial/TutorialSubsystem.h"
+#include "Systems/Day/Rooms/RoomActor.h"
+#include "Systems/Day/Tutorial/TutorialSubsystem.h"
 
 namespace
 {

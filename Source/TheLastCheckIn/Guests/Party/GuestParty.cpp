@@ -5,7 +5,7 @@
 #include "UObject/UObjectGlobals.h"
 #include "Guests/GuestAIController.h"
 #include "Guests/Anomaly/GuestAnomalyComponent.h"
-#include "Rooms/RoomActor.h"
+#include "Systems/Day/Rooms/RoomActor.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
 #include "FoodService/GuestDiningComponent.h"
