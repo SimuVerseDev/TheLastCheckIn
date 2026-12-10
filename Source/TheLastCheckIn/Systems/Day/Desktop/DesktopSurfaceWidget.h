@@ -60,6 +60,7 @@ private:
 	void BuildPage();
 	void BuildShopPage();
 	void BindButtons();
+	void RefreshCheckInRooms();
 	UCheckInInteractionComponent* CheckIn() const;
 	UImage* Picture(UCanvasPanel* Parent, const TCHAR* Asset, float X, float Y, float W, float H);
 	UTextBlock* Label(UCanvasPanel* Parent, const FString& Text, float X, float Y, float W, float H, int32 Size = 30);

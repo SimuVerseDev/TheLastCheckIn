@@ -3,6 +3,7 @@
 #include "Systems/Day/Tutorial/TutorialSubsystem.h"
 #include "Core/UI/UILayers.h"
 #include "CheckInCounter.h"
+#include "Systems/Day/Desktop/DesktopSurfaceWidget.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/PrimitiveComponent.h"
@@ -238,7 +239,7 @@ void UCheckInInteractionComponent::CheckCounterState()
             return;
         }
 
-        OnRoomListChanged.Broadcast();
+        RefreshRoomList();
     }
 }
 
@@ -294,7 +295,7 @@ bool UCheckInInteractionComponent::OpenCheckIn()
 
     CheckInWidget->SetUserFocus(LocalController.Get());
 
-    OnRoomListChanged.Broadcast();
+    RefreshRoomList();
     // Populate on every open, including changes that happened while the UI was closed.
     if (UHotelEconomySubsystem* Economy = GetWorld()->GetSubsystem<UHotelEconomySubsystem>())
     {
@@ -395,6 +396,19 @@ bool UCheckInInteractionComponent::IsRoomUnlocked(int32 RoomNumber) const
     return IsValid(Room) && Room->IsUnlocked();
 }
 
+void UCheckInInteractionComponent::RefreshRoomList()
+{
+    OnRoomListChanged.Broadcast();
+    // Apply visibility and ordering AFTER the legacy Blueprint refresh has finished.
+    if (bCheckInOpen)
+    {
+        if (auto* Sidebar = Cast<UDesktopSurfaceWidget>(CheckInWidget))
+        {
+            Sidebar->RefreshData();
+        }
+    }
+}
+
 bool UCheckInInteractionComponent::TryAssignRoomNumber(int32 RoomNumber)
 {
     bool bRoomExists;
@@ -405,7 +419,7 @@ bool UCheckInInteractionComponent::TryAssignRoomNumber(int32 RoomNumber)
 
     if (!bSelectable)
     {
-        OnRoomListChanged.Broadcast();
+        RefreshRoomList();
         return false;
     }
 
@@ -414,7 +428,7 @@ bool UCheckInInteractionComponent::TryAssignRoomNumber(int32 RoomNumber)
 
     if (!IsValid(Guest) || !IsValid(Room))
     {
-        OnRoomListChanged.Broadcast();
+        RefreshRoomList();
         return false;
     }
 
@@ -442,7 +456,7 @@ bool UCheckInInteractionComponent::TryAssignRoomNumber(int32 RoomNumber)
             RoomNumber);
     }
 
-    OnRoomListChanged.Broadcast();
+    RefreshRoomList();
 
     return bSuccess;
 }

@@ -14,6 +14,8 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Components/HorizontalBox.h"
+#include "Components/UniformGridPanel.h"
+#include "Components/UniformGridSlot.h"
 #include "Engine/Texture2D.h"
 #include "Engine/Font.h"
 #include "Engine/World.h"
@@ -474,10 +476,65 @@ void UDesktopSurfaceWidget::NativeDestruct()
 	Super::NativeDestruct();
 }
 
+void UDesktopSurfaceWidget::RefreshCheckInRooms()
+{
+	if (!WidgetTree || !GetWorld() || !GetWorld()->IsGameWorld()) return;
+	auto* Grid = Cast<UUniformGridPanel>(WidgetTree->FindWidget(TEXT("RoomGrid")));
+	if (!Grid) return;
+
+	struct FVisibleCard
+	{
+		UWidget* Widget;
+		int32 Number;
+		bool bAssigned;
+	};
+	TArray<FVisibleCard> VisibleCards;
+	auto* CI = CheckIn();
+	for (UWidget* Card : Grid->GetAllChildren())
+	{
+		const auto* NumberProperty = FindFProperty<FIntProperty>(Card->GetClass(), TEXT("RoomNumber"));
+		if (!NumberProperty) continue;
+		const int32 Number = NumberProperty->GetPropertyValue_InContainer(Card);
+		const ARoomActor* Room = RoomQuery::FindRoom(GetWorld(), Number);
+		const bool bVisible = Room && Room->IsUnlocked();
+		Card->SetVisibility(bVisible ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+		if (!bVisible) continue;
+
+		const bool bAssigned = Room->GetRoomState() != ERoomState::Available;
+		if (auto* Assigned = FindFProperty<FBoolProperty>(Card->GetClass(), TEXT("bAssigned")))
+			Assigned->SetPropertyValue_InContainer(Card, bAssigned);
+		if (auto* RoomWidget = Cast<UDesktopSurfaceWidget>(Card))
+		{
+			if (auto* ButtonWidget = Cast<UButton>(RoomWidget->GetWidgetFromName(TEXT("RoomButton"))))
+			{
+				bool bExists = false, bOccupied = false, bSelectable = false;
+				if (CI) CI->GetRoomStatus(Number, bExists, bOccupied, bSelectable);
+				ButtonWidget->SetIsEnabled(bSelectable);
+			}
+			RoomWidget->RefreshData();
+		}
+		VisibleCards.Add({Card, Number, bAssigned});
+	}
+	VisibleCards.Sort([](const FVisibleCard& A, const FVisibleCard& B)
+	{
+		return A.bAssigned != B.bAssigned ? !A.bAssigned : A.Number < B.Number;
+	});
+	// Keep the authored two-column grid and compact only visible cards into its slots.
+	for (int32 Index = 0; Index < VisibleCards.Num(); ++Index)
+	{
+		if (auto* GridSlot = Cast<UUniformGridSlot>(VisibleCards[Index].Widget->Slot))
+		{
+			GridSlot->SetRow(Index / 2);
+			GridSlot->SetColumn(Index % 2);
+		}
+	}
+}
+
 void UDesktopSurfaceWidget::RefreshData()
 {
 	if (LayoutMode >= 2)
 	{
+		if (LayoutMode == 2) RefreshCheckInRooms();
 		if (LayoutMode == 3)
 		{
 			auto* Assigned = FindFProperty<FBoolProperty>(GetClass(),TEXT("bAssigned"));

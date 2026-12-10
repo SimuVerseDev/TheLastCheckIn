@@ -66,10 +66,7 @@ public:
 	
 	// 해금 후 열린 객실 목록을 갱신할 때 호출
 	UFUNCTION(BlueprintCallable, Category = "CheckIn")
-	void RefreshRoomList()
-	{
-		OnRoomListChanged.Broadcast();
-	}
+	void RefreshRoomList();
 	
 protected:
 	virtual void BeginPlay() override;
