@@ -426,6 +426,7 @@ void UDesktopSurfaceWidget::NativeConstruct()
 	if (LayoutMode >= 2)
 	{
 		BindButtons();
+		RefreshData();
 		if (GetWorld())
 			GetWorld()->GetTimerManager().SetTimer(RefreshTimer, this, &UDesktopSurfaceWidget::RefreshData,
 			                                       0.2f, true);
@@ -468,9 +469,19 @@ void UDesktopSurfaceWidget::RefreshData()
 		if (LayoutMode == 3)
 		{
 			auto* Assigned = FindFProperty<FBoolProperty>(GetClass(),TEXT("bAssigned"));
+			bool bRoomAssigned = Assigned && Assigned->GetPropertyValue_InContainer(this);
+			// Use the live room state so a stale Blueprint flag cannot leave the door open.
+			if (const auto* Number = FindFProperty<FIntProperty>(GetClass(), TEXT("RoomNumber")))
+			{
+				if (const ARoomActor* Room = RoomQuery::FindRoom(GetWorld(), Number->GetPropertyValue_InContainer(this)))
+				{
+					const ERoomState State = Room->GetRoomState();
+					bRoomAssigned = State == ERoomState::Assigned || State == ERoomState::Occupied;
+				}
+			}
 			if (auto* I = Cast<UImage>(WidgetTree->FindWidget(TEXT("RoomImage"))))
 			{
-				I->SetBrush(Art(Assigned && Assigned->GetPropertyValue_InContainer(this)
+				I->SetBrush(Art(bRoomAssigned
 					                ? TEXT("DoorClosed")
 					                : TEXT("DoorOpen")));
 				I->SetColorAndOpacity(FLinearColor::White);

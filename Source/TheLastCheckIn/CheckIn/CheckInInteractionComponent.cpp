@@ -361,7 +361,9 @@ void UCheckInInteractionComponent::GetRoomStatus(
 
     const ARoomActor* Room = FindUniqueRoom(RoomNumber);
 
-    if (!IsValid(Room))
+    // The sidebar uses bRoomExists to show/collapse its pre-created room cards.
+    // Locked rooms are not exposed in the check-in list until they are unlocked.
+    if (!IsValid(Room) || !Room->IsUnlocked())
     {
         return;
     }

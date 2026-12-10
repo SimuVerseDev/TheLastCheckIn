@@ -49,6 +49,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category="CheckIn")
 	bool TryAssignRoomNumber(int32 RoomNumber);
 
+	// Check-in list status: bRoomExists is true only for an existing, unlocked room.
 	UFUNCTION(BlueprintPure, Category="CheckIn")
 	void GetRoomStatus(
 		int32 RoomNumber,
