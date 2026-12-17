@@ -15,4 +15,5 @@ namespace UILayer
 	inline constexpr int32 ShopPlacement = 9001;
 	inline constexpr int32 Blackout = 10000;
 	inline constexpr int32 Settlement = 10001;
+	inline constexpr int32 DayTransition = 10002;
 }

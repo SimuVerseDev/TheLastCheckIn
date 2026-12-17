@@ -43,6 +43,9 @@ public:
 	// 현재 진행 중인 상호작용 액터를 다른 컴포넌트에서도 조회합니다.
 	AActor* GetActiveInteraction();
 
+	// 입력을 잠그기 전에 포커스, 누르기 진행 상태, 안내 문구를 지웁니다.
+	void ClearInteractionFeedback();
+
 protected:
 	UPROPERTY(EditAnywhere, Category="Interaction",  meta=(ClampMin=0, Units="cm"))
 	float InteractRange = 250.0f;
@@ -70,6 +73,7 @@ private:
 	
 	static bool IsInteractable(AActor* Actor);
 	bool CanFocus(AActor* Actor) const;
+	bool IsFocusBlockedFor(AActor* Target, bool bAllowExceptions = true) const;
 
 	void EnsureInputSetup(APlayerController* PC);
 	void UpdateFocus(APlayerController* PC);
@@ -95,4 +99,6 @@ private:
 	float HoldDuration = 0.0f;
 	
 	FString LastPrompt;
+	void HandleNotebookClose();
+	
 };

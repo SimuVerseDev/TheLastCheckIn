@@ -18,6 +18,8 @@ class UGuestAnomalyComponent;
 class AGuestAIController;
 class UAnimInstance;
 class UAnimMontage;
+class UGuestDiningComponent;
+class UDinnerOrderInteractionComponent;
 
 UENUM(BlueprintType)
 enum class EGuestActionMovement : uint8
@@ -31,6 +33,7 @@ class THELASTCHECKIN_API AGuestCharacter : public ACharacter, public IInteractab
 {
 	GENERATED_BODY()
 	friend class UGuestParty;
+	friend class UGuestDiningComponent;
 public:
 	AGuestCharacter();
 	
@@ -83,6 +86,9 @@ public:
 
 	// 잔류 손님 상호작용
 	virtual bool CanInteract_Implementation(AActor* Interactor) const override;
+
+    virtual bool CanInteractWhileCarrying_Implementation(
+        AActor* Interactor) const override;
 
 	virtual FText GetInteractPrompt_Implementation(AActor* Interactor) const override;
 
@@ -137,6 +143,12 @@ public:
 	bool IsActionMovementPaused() const
 	{
 		return ActionPausedController.IsValid();
+	}
+	
+	UFUNCTION(BlueprintPure, Category = "Guests|Dining")
+	UGuestDiningComponent* GetDiningComponent() const
+	{
+		return DiningComponent.Get();
 	}
 	
 protected:
@@ -197,6 +209,12 @@ protected:
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Guests|Anomaly")
 	TObjectPtr<UGuestAnomalyComponent> AnomalyComponent;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Guests|Dining")
+	TObjectPtr<UGuestDiningComponent> DiningComponent;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Guests|Dining")
+	TObjectPtr<UDinnerOrderInteractionComponent> DinnerOrderInteraction;
 	
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 

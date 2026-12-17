@@ -17,4 +17,9 @@ enum class EReputationReason : uint8
 	PossessionCleared,
 	NormalGuestAttacked,
 	LightAnomalyResolved,
+	HorseshoeWrongDoor,
+
+	DinnerServedCorrectly, 
+	DinnerWrongFoodServed, 
+	DinnerOrderNotTaken, 
 };

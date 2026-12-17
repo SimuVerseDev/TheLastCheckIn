@@ -1,4 +1,4 @@
-﻿#include "GuestCharacter.h"
+#include "GuestCharacter.h"
 #include "TheLastCheckIn.h"
 #include "GuestAIController.h"
 #include "Data/GuestDataTypes.h"
@@ -10,23 +10,31 @@
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
+#include "Engine/TargetPoint.h"
 #include "EngineUtils.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
-#include "CheckIn/CheckInCounter.h"
-#include "Rooms/RoomActor.h"
+#include "Systems/Day/CheckIn/CheckInCounter.h"
+#include "Systems/Day/Rooms/RoomActor.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
+#include "FoodService/Buffet/BuffetStation.h"
+#include "FoodService/GuestDiningComponent.h"
+#include "FoodService/Data/FoodDefinition.h"
+#include "FoodService/DinnerOrderInteractionComponent.h"
 
 AGuestCharacter::AGuestCharacter()
 {
 	PrimaryActorTick.bCanEverTick = false;
-	
+
 	AIControllerClass = AGuestAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+
+	AnomalyComponent = CreateDefaultSubobject<UGuestAnomalyComponent>(TEXT("AnomalyComponent"));
+
+	DiningComponent = CreateDefaultSubobject<UGuestDiningComponent>(TEXT("DiningComponent"));
 	
-	AnomalyComponent = CreateDefaultSubobject<UGuestAnomalyComponent>
-	(TEXT("AnomalyComponent"));
+	DinnerOrderInteraction =CreateDefaultSubobject<UDinnerOrderInteractionComponent>(TEXT("DinnerOrderInteraction"));
 }
 
 
@@ -88,10 +96,67 @@ bool AGuestCharacter::NotifyDestinationReached(AActor* ReachedTarget)
 		}
 		break;
 
+	case EGuestState::MovingToBuffetQueue:
+		{
+			if (!Cast<ATargetPoint>(ReachedTarget))
+			{
+				return false;
+			}
+
+			GuestState = EGuestState::WaitingInBuffetQueue;
+			const FRotator FacingRotation(0.0f, ReachedTarget->GetActorRotation().Yaw, 0.0f);
+			SetActorRotation(FacingRotation);
+			if (AController* GuestController = GetController())
+			{
+				GuestController->SetControlRotation(FacingRotation);
+			}
+			break;
+		}
+
+	case EGuestState::MovingToBuffet:
+		{
+			const IBreakfastServingSource* Station =
+				Cast<IBreakfastServingSource>(ReachedTarget);
+
+			if (!Station)
+			{
+				return false;
+			}
+
+			GuestState = EGuestState::WaitingAtBuffet;
+
+			const FRotator FacingRotation = Station->GetServingRotation();
+
+			SetActorRotation(FacingRotation);
+
+			if (AController* GuestController = GetController())
+			{
+				GuestController->SetControlRotation(FacingRotation);
+			}
+
+			break;
+		}
+
+	case EGuestState::MovingToDiningSeat:
+		{
+			if (!Cast<ATargetPoint>(ReachedTarget))
+			{
+				return false;
+			}
+
+			// 도착 처리가 끝난 뒤 식당 컴포넌트에서 착석
+			GuestState = EGuestState::ReadyToSit;
+			break;
+		}
+
+	case EGuestState::ReturningFromBuffet:
+		GuestState = EGuestState::Staying;
+		break;
+
 	default:
 		return false;
 	}
-	
+
 	GetCharacterMovement()->StopMovementImmediately();
 
 	if (AGuestAIController* GuestController =Cast<AGuestAIController>(GetController()))
@@ -102,7 +167,6 @@ bool AGuestCharacter::NotifyDestinationReached(AActor* ReachedTarget)
 
 	MoveTarget = nullptr;
 
-	// 기존 switch에서 MovingToRoom -> Staying 전환이 끝난 뒤 알림
 	if (GuestState == EGuestState::Staying &&
 		IsValid(AnomalyComponent) &&
 		AnomalyComponent->GetPhase() ==
@@ -150,13 +214,13 @@ AActor* CounterTarget, const FDataTableRowHandle& InGuestTypeRow)
 		DeactivateToPool();
 		return false;
 	}
-	
+
 
 	// 카운터 도착 판정에 사용하는 목적지도 갱신
 	InitialMoveTarget = CounterTarget;
 	MoveTarget = CounterTarget;
 	GuestState = EGuestState::MovingToCounter;
-	
+
 	// 아직 숨겨진 상태에서 새 외형 적용
 	OnPrepareGuestAppearance();
 
@@ -164,7 +228,7 @@ AActor* CounterTarget, const FDataTableRowHandle& InGuestTypeRow)
 	SetActorEnableCollision(true);
 
 	GetMesh()->SetComponentTickEnabled(true);
-	
+
 	// BP에서 추가할 외형 컴포넌트도 활성화
 	OnGuestAppearanceActiveChanged(true);
 
@@ -172,10 +236,10 @@ AActor* CounterTarget, const FDataTableRowHandle& InGuestTypeRow)
 	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 
 	GuestController->SetActorTickEnabled(true);
-	
+
 
 	return true;
-	
+
 }
 
 bool AGuestCharacter::DeactivateToPool()
@@ -192,14 +256,25 @@ bool AGuestCharacter::DeactivateToPool()
 	{
 		return false;
 	}
-	
+
+	// 손님을 숨기기 전에 카메라와 플레이어 입력부터 복구한다.
+	if (IsValid(DinnerOrderInteraction.Get()))
+	{
+		DinnerOrderInteraction->Cancel();
+	}
+
+	if (IsValid(DiningComponent))
+	{
+		DiningComponent->ResetForPool();
+	}
+
 	if (IsValid(AnomalyComponent))
 	{
 		AnomalyComponent->CancelAnomaly();
 	}
-	
+
 	ReleaseMoveLocation();
-	
+
 	GetWorldTimerManager().ClearTimer(PoolReturnTimerHandle);
 	GuestState = EGuestState::Inactive;
 
@@ -211,7 +286,7 @@ bool AGuestCharacter::DeactivateToPool()
 		GuestController->StopGuestAI();
 		GuestController->SetActorTickEnabled(false);
 	}
-	
+
 	// 풀 반환 시 동작 정리
 	CancelAction();
 
@@ -221,7 +296,7 @@ bool AGuestCharacter::DeactivateToPool()
 	GetCharacterMovement()->SetComponentTickEnabled(false);
 
 	GetMesh()->SetComponentTickEnabled(false);
-	
+
 	//BP에서 추가할 외형 컴포넌트도 비활성화
 	OnGuestAppearanceActiveChanged(false);
 
@@ -244,41 +319,130 @@ void AGuestCharacter::SetPoolManager(AGuestPoolManager* InPoolManager)
 
 bool AGuestCharacter::CanInteract_Implementation(AActor* Interactor) const
 {
-	return IsValid(Interactor)
-	&& GuestState == EGuestState::WaitingForCheckoutRequest
-	&& IsValid(Party.Get())
-	&& Party->CanRequestCheckout();
+    if (!IsValid(Interactor))
+    {
+        return false;
+    }
+
+    // 주문 연출 중에는 다른 상호작용을 시작하지 않는다.
+    if (IsValid(DinnerOrderInteraction.Get())
+        && DinnerOrderInteraction->IsPlaying())
+    {
+        return false;
+    }
+
+    if (IsValid(DiningComponent.Get()))
+    {
+        if (DiningComponent->CanServeDinner(Interactor))
+        {
+            return true;
+        }
+
+        if (DiningComponent->CanTakeDinnerOrder())
+        {
+            return IsValid(DinnerOrderInteraction.Get())
+                && DinnerOrderInteraction->CanStart(Interactor);
+        }
+    }
+
+    return GuestState == EGuestState::WaitingForCheckoutRequest
+        && IsValid(Party.Get())
+        && Party->CanRequestCheckout();
 }
 
-FText AGuestCharacter::GetInteractPrompt_Implementation(AActor* Interactor) const
+bool AGuestCharacter::CanInteractWhileCarrying_Implementation(
+    AActor* Interactor) const
 {
-	return NSLOCTEXT("GuestInteraction","RequestCheckout","퇴실 요청");
+    if (IsValid(DinnerOrderInteraction.Get())
+        && DinnerOrderInteraction->IsPlaying())
+    {
+        return false;
+    }
+
+    return IsValid(DiningComponent.Get())
+        && DiningComponent->CanServeDinner(Interactor);
+}
+
+FText AGuestCharacter::GetInteractPrompt_Implementation(
+    AActor* Interactor) const
+{
+    if (IsValid(DiningComponent.Get()))
+    {
+        if (DiningComponent->CanServeDinner(Interactor))
+        {
+            return NSLOCTEXT(
+                "GuestInteraction",
+                "ServeDinner",
+                "음식 제공하기");
+        }
+
+        if (DiningComponent->CanTakeDinnerOrder())
+        {
+            return NSLOCTEXT(
+                "GuestInteraction",
+                "TakeDinnerOrder",
+                "주문받기");
+        }
+    }
+
+    if (GuestState == EGuestState::WaitingForCheckoutRequest)
+    {
+        return NSLOCTEXT(
+            "GuestInteraction",
+            "RequestCheckout",
+            "퇴실 요청");
+    }
+
+    return FText::GetEmpty();
 }
 
 void AGuestCharacter::Interact_Implementation(AActor* Interactor)
 {
-	// 실행 순간에도 조건 재확인
-	if (!IInteractable::Execute_CanInteract(this, Interactor))
-	{
-		return;
-	}
+    if (!IInteractable::Execute_CanInteract(this, Interactor))
+    {
+        return;
+    }
 
-	Party->RequestCheckout();
+    if (IsValid(DiningComponent.Get()))
+    {
+        if (DiningComponent->CanServeDinner(Interactor))
+        {
+            DiningComponent->TryServeDinner(Interactor);
+            return;
+        }
+
+        if (DiningComponent->CanTakeDinnerOrder())
+        {
+            // 주문 접수는 기존 카메라 연출이 끝난 뒤 처리한다.
+            if (IsValid(DinnerOrderInteraction.Get()))
+            {
+                DinnerOrderInteraction->Start(Interactor);
+            }
+
+            return;
+        }
+    }
+
+    if (GuestState == EGuestState::WaitingForCheckoutRequest
+        && IsValid(Party.Get()))
+    {
+        Party->RequestCheckout();
+    }
 }
 
 void AGuestCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-	
+
 	if (bStartInPool)
 	{
 		GuestState = EGuestState::Inactive;
 		DeactivateToPool();
 		return;
 	}
-	
+
 	ApplyGuestData(GuestTypeRow);
-	
+
 }
 
 void AGuestCharacter::ReturnToPool()
@@ -336,7 +500,7 @@ bool AGuestCharacter::CancelPoolActivation()
 	}
 
 	GuestState = EGuestState::Inactive;
-	
+
 	return DeactivateToPool();
 }
 
@@ -377,7 +541,12 @@ bool AGuestCharacter::BeginMoveTo(AActor* Target, EGuestState MovingState)
 	{
 		return false;
 	}
-	
+
+	if (IsValid(DiningComponent) && !DiningComponent->PrepareForMovement())
+	{
+		return false;
+	}
+
 	if (IsValid(AnomalyComponent))
 	{
 		AnomalyComponent->CancelAnomaly();
@@ -433,9 +602,25 @@ bool AGuestCharacter::CanReserveMoveLocation(const FVector& Location) const
 			return false;
 		}
 	}
+	else if (GuestState == EGuestState::MovingToBuffetQueue
+			|| GuestState == EGuestState::MovingToDiningSeat)
+	{
+		const ATargetPoint* QueuePoint = Cast<ATargetPoint>(Destination);
+		if (!IsValid(QueuePoint))
+		{
+			return false;
+		}
+
+		const FVector SlotLocation = QueuePoint->GetActorLocation();
+		if (FVector::DistSquared2D(Location, SlotLocation) > FMath::Square(10.0)
+			|| FMath::Abs(Location.Z - SlotLocation.Z) > 200.0)
+		{
+			return false;
+		}
+	}
 	else
 	{
-		// 객실·로비 등은 기존 EQS 도착 영역 검사.
+		// 객실·로비·음식 이용 자리는 EQS 도착 영역을 검사한다.
 		UBoxComponent* ArrivalArea = nullptr;
 		TInlineComponentArray<UBoxComponent*> Boxes(Destination);
 
@@ -613,7 +798,7 @@ void AGuestCharacter::ClearAnomalyReturnState()
 	{
 		return;
 	}
-	
+
 	GuestState = EGuestState::Staying;
 	MoveTarget = nullptr;
 }

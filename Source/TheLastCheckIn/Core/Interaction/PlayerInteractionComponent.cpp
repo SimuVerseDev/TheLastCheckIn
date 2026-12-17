@@ -1,6 +1,8 @@
 ﻿#include "Core/Interaction/PlayerInteractionComponent.h"
 #include "Core/Interaction/InteractionExtension.h"
 #include "Core/Interaction/Interactable.h"
+#include "Systems/Day/Housekeeping/Core/Carry/HKCarryComponent.h"
+#include "Components/InputComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputAction.h"
@@ -9,16 +11,18 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Systems/Day/Memo/MemoNotebookActor.h"
+#include "InputCoreTypes.h"
 
 UPlayerInteractionComponent::UPlayerInteractionComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
-	static ConstructorHelpers::FObjectFinder<UInputAction> InteractFinder(TEXT("/Game/Input/Actions/IA_Interact.IA_Interact"));
+	static ConstructorHelpers::FObjectFinder<UInputAction> InteractFinder(TEXT("/Game/Core/Input/Actions/IA_Interact.IA_Interact"));
 	if (InteractFinder.Succeeded())
 	{
 		InteractAction = InteractFinder.Object;
 	}
-	static ConstructorHelpers::FObjectFinder<UInputAction> UseFinder(TEXT("/Game/Input/Actions/IA_Use.IA_Use"));
+	static ConstructorHelpers::FObjectFinder<UInputAction> UseFinder(TEXT("/Game/Core/Input/Actions/IA_Use.IA_Use"));
 	if (UseFinder.Succeeded())
 	{
 		UseAction = UseFinder.Object;
@@ -54,6 +58,15 @@ void UPlayerInteractionComponent::TickComponent(float DeltaTime, ELevelTick Tick
 	UpdatePrompt();
 }
 
+void UPlayerInteractionComponent::ClearInteractionFeedback()
+{
+	CancelHold();
+	SetFocus(nullptr);
+	LastPrompt.Reset();
+	// 포커스가 이미 없어도 남아 있는 안내를 즉시 숨깁니다.
+	OnPromptChanged.Broadcast(FText::GetEmpty());
+}
+
 /*
 private
 */
@@ -78,6 +91,23 @@ bool UPlayerInteractionComponent::CanFocus(AActor* Actor) const
 	return IInteractable::Execute_CanUse(Actor, Pawn) || IInteractable::Execute_CanInteract(Actor, Pawn);
 }
 
+bool UPlayerInteractionComponent::IsFocusBlockedFor(AActor* Target, bool bAllowExceptions) const
+{
+	for (const IInteractionExtension* Extension : GetExtensions())
+	{
+		if (!Extension->BlocksFocus())
+		{
+			continue;
+		}
+
+		if (!bAllowExceptions || !IsValid(Target) || !Extension->AllowsFocusOn(Target))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 void UPlayerInteractionComponent::EnsureInputSetup(APlayerController* PC)
 {
 	if (InputOwner.Get() == PC)
@@ -92,6 +122,13 @@ void UPlayerInteractionComponent::EnsureInputSetup(APlayerController* PC)
 	{
 		InteractionInput = NewObject<UEnhancedInputComponent>(GetOwner(), TEXT("HKInteractionInput"));
 		InteractionInput->RegisterComponent();
+		// EnhancedInput hides BindKey; explicitly use the base binding for this fixed key.
+		InteractionInput->UInputComponent::BindKey(
+			EKeys::RightMouseButton,
+			IE_Pressed,
+			this,
+			&UPlayerInteractionComponent::HandleNotebookClose
+		).bConsumeInput = false;
 		if (InteractAction)
 		{
 			InteractionInput->BindAction(InteractAction, ETriggerEvent::Started, this, &UPlayerInteractionComponent::HandleInteractStarted);
@@ -114,17 +151,15 @@ void UPlayerInteractionComponent::UpdateFocus(APlayerController* PC)
 	*/
 	AActor* Active = GetActiveInteraction();
 	const TArray<IInteractionExtension*> Extensions = GetExtensions();
-	if (!Active)
+	const auto CanSelectTarget = [this, Active](AActor* Target)
 	{
-		for (const IInteractionExtension* Extension : Extensions)
+		// 카트 등 진행 중인 상호작용의 기존 포커스 규칙은 유지한다.
+		if (!Active && IsFocusBlockedFor(Target))
 		{
-			if (Extension->BlocksFocus())
-			{
-				SetFocus(nullptr);
-				return;
-			}
+			return false;
 		}
-	}
+		return CanFocus(Target);
+	};
 
 	APawn* Pawn = Cast<APawn>(GetOwner());
 	FVector ViewLocation;
@@ -160,13 +195,13 @@ void UPlayerInteractionComponent::UpdateFocus(APlayerController* PC)
 		if (Hit.bBlockingHit)
 		{
 			RayEnd = Hit.Location;
-			if (CanFocus(Hit.GetActor()))
+			if (CanSelectTarget(Hit.GetActor()))
 			{
 				Found = Hit.GetActor();
 				break;
 			}
 		}
-		else if (!OverlapTarget && CanFocus(Hit.GetActor()))
+		else if (!OverlapTarget && CanSelectTarget(Hit.GetActor()))
 		{
 			// An overlapping cart body remains selectable without hiding the items it carries.
 			// Multi traces stop at the first blocking hit, so targets behind walls stay excluded.
@@ -183,7 +218,7 @@ void UPlayerInteractionComponent::UpdateFocus(APlayerController* PC)
 		for (const IInteractionExtension* Extension : Extensions)
 		{
 			AActor* Target = Extension->FindInteractionTarget(ViewLocation, RayEnd);
-			if (CanFocus(Target))
+			if (CanSelectTarget(Target))
 			{
 				Found = Target;
 				break;
@@ -263,20 +298,11 @@ void UPlayerInteractionComponent::CancelHold()
 void UPlayerInteractionComponent::UpdatePrompt()
 {
 	FString Message;
-	bool bBlocked = false;
-	for (const IInteractionExtension* Extension : GetExtensions())
-	{
-		if (Extension->BlocksFocus())
-		{
-			bBlocked = true;
-			break;
-		}
-	}
-	AActor* Target = GetActiveInteraction();
-	if (!Target)
-	{
-		Target = FocusedActor.Get();
-	}
+	AActor* Active = GetActiveInteraction();
+	AActor* Target = Active ? Active : FocusedActor.Get();
+
+	// 진행 중인 상호작용은 기존 차단 규칙을 유지한다.
+	const bool bBlocked = IsFocusBlockedFor(Target, Active == nullptr);
 	if (!bBlocked && IsInteractable(Target))
 	{
 		AActor* Pawn = GetOwner();
@@ -284,6 +310,31 @@ void UPlayerInteractionComponent::UpdatePrompt()
 		{
 			Message = FString::Printf(TEXT("[E] %s"), *IInteractable::Execute_GetInteractPrompt(Target, Pawn).ToString());
 		}
+	}
+	// 좌클릭 안내는 실제 사용 대상에 표시한다. E키 안내는 그대로 유지한다.
+	AActor* UseTarget = FocusedActor.Get();
+	if (IsInteractable(UseTarget)
+		&& !IsFocusBlockedFor(UseTarget)
+		&& IInteractable::Execute_CanUse(UseTarget, GetOwner()))
+	{
+		const FText UsePrompt = IInteractable::Execute_GetUsePrompt(UseTarget, GetOwner());
+		if (!UsePrompt.IsEmpty())
+		{
+			if (!Message.IsEmpty())
+			{
+				Message += TEXT("   ");
+			}
+			Message += FString::Printf(TEXT("[LMB] %s"), *UsePrompt.ToString());
+		}
+	}
+	if (const UHKCarryComponent* Carry = GetOwner()->FindComponentByClass<UHKCarryComponent>();
+		Carry && Carry->IsCarrying())
+	{
+		if (!Message.IsEmpty())
+		{
+			Message += TEXT("   ");
+		}
+		Message += Carry->GetBlockingPrompt().ToString();
 	}
 	if (Message != LastPrompt)
 	{
@@ -300,6 +351,10 @@ void UPlayerInteractionComponent::HandleInteractStarted()
 	if (!Target)
 	{
 		Target = FocusedActor.Get();
+		if (IsFocusBlockedFor(Target))
+		{
+			return;
+		}
 	}
 	if (!IsInteractable(Target) || !IInteractable::Execute_CanInteract(Target, Pawn))
 	{
@@ -332,6 +387,21 @@ AActor* UPlayerInteractionComponent::GetActiveInteraction()
 
 void UPlayerInteractionComponent::ExecuteInteraction(AActor* Target)
 {
+	if (!IsInteractable(Target))
+	{
+		return;
+	}
+
+	AActor* Active = GetActiveInteraction();
+	if (!Active && IsFocusBlockedFor(Target))
+	{
+		return;
+	}
+	if (!IInteractable::Execute_CanInteract(Target, GetOwner()))
+	{
+		return;
+	}
+
 	IInteractable::Execute_Interact(Target, GetOwner());
 	ActiveInteraction = IsValid(Target)
 		&& IInteractable::Execute_IsInteractionActive(Target, GetOwner()) ? Target : nullptr;
@@ -401,4 +471,28 @@ TArray<IInteractionExtension*> UPlayerInteractionComponent::GetExtensions() cons
 		}
 	}
 	return Extensions;
+}
+
+void UPlayerInteractionComponent::HandleNotebookClose()
+{
+	// 다른 물건을 사용하는 중에는 수첩을 닫지 않습니다.
+	if (GetActiveInteraction())
+	{
+		return;
+	}
+
+	AActor* Target = FocusedActor.Get();
+	if (IsFocusBlockedFor(Target))
+	{
+		return;
+	}
+
+	AMemoNotebookActor* Notebook =
+		Cast<AMemoNotebookActor>(Target);
+
+	if (Notebook &&
+		IInteractable::Execute_CanInteract(Notebook, GetOwner()))
+	{
+		Notebook->CloseNotebook();
+	}
 }

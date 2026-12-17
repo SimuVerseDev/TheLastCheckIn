@@ -5,7 +5,7 @@
 #include "Guests/Anomaly/GuestActionLocation.h"
 #include "Guests/GuestCharacter.h"
 #include "Guests/Party/GuestParty.h"
-#include "Night/Anomaly/AnomalyManagerSubsystem.h"
+#include "Systems/Night/Night/Anomaly/AnomalyManagerSubsystem.h"
 #include "Core/Time/GameClockSubsystem.h"
 #include "Core/Time/GameTimeMath.h"
 #include "Core/GameFlow/HotelPhaseSubsystem.h"

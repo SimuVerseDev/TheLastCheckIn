@@ -10,8 +10,8 @@
 #include "Blueprint/UserWidget.h"
 #include "TheLastCheckIn.h"
 #include "Widgets/Input/SVirtualJoystick.h"
-#include "Night/NightFlowComponent.h"
-#include "Shop/ShopPlacementComponent.h"
+#include "Systems/Night/Night/NightFlowComponent.h"
+#include "Systems/Day/Shop/ShopPlacementComponent.h"
 
 ATheLastCheckInPlayerController::ATheLastCheckInPlayerController()
 {
@@ -25,7 +25,11 @@ void ATheLastCheckInPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
 
-	
+	if (IsLocalPlayerController() && PlayerCameraManager)
+	{
+		PlayerCameraManager->StartCameraFade(1.0f, 0.0f, 2.0f, FLinearColor::Black, false, false);
+	}
+
 	// only spawn touch controls on local player controllers
 	if (IsLocalPlayerController() && ShouldUseTouchControls())
 	{
