@@ -127,6 +127,10 @@ public:
 	
 	UFUNCTION(BlueprintImplementableEvent, Category = "Guests|Combat")
 	void OnCrowbarHit(FVector HitDirection);
+
+	// 장식물을 던진 손님의 음성 재생
+	UFUNCTION(BlueprintImplementableEvent, Category = "Guests|Audio")
+	void OnDecorationThrown();
 	
 	// 공통 동작 재생 및 기존 동작 교체
 	UFUNCTION(BlueprintCallable, Category = "Guests|Action")

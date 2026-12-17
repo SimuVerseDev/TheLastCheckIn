@@ -209,6 +209,25 @@ void UAnomalyManagerSubsystem::HandlePlayerDied(APlayerController* PC)
 	PlannedEvents.Reset();
 }
 
+#if !UE_BUILD_SHIPPING
+int32 UAnomalyManagerSubsystem::RefreshDebugSchedule(bool bRewindSameDay)
+{
+	// 영업일 변경 시에는 OnDayStarted에서 이미 일정 갱신
+	if (bRewindSameDay)
+	{
+		HandleDayStarted(Phase->GetCurrentDay());
+	}
+
+	// 도착 시각의 예약은 유지하고 이전 예약만 제외
+	const double Now = Clock->GetTotalGameSeconds();
+	PlannedEvents.RemoveAll([Now](const FPlannedEvent& Event)
+	{
+		return Event.Seconds < Now;
+	});
+	return PlannedEvents.Num();
+}
+#endif
+
 void UAnomalyManagerSubsystem::HandleDayStarted(int32 Day)
 {
 	PlannedEvents.Reset();

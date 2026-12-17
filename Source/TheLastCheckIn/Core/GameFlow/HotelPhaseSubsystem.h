@@ -32,6 +32,11 @@ public:
 	
 	UFUNCTION(BlueprintCallable, Category = "Game|Phase")
 	void StartRun();
+
+#if !UE_BUILD_SHIPPING
+	// 테스트용 영업일 및 시간 변경
+	bool TrySetDebugTime(int32 Day, double TargetSeconds);
+#endif
 	
 	UFUNCTION(BlueprintCallable, Category = "Game|Phase")
 	void ConfirmSettlement();

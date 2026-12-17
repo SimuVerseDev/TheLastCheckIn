@@ -70,6 +70,30 @@ void UHotelPhaseSubsystem::StartRun()
 }
 
 
+#if !UE_BUILD_SHIPPING
+bool UHotelPhaseSubsystem::TrySetDebugTime(int32 Day, double TargetSeconds)
+{
+	if (!bRunActive || bIsDead || bEnteringSettlement || CurrentPhase == EHotelPhase::Settlement
+		|| !Clock || !Clock->IsClockRunning())
+	{
+		return false;
+	}
+
+	const bool bDayChanged = CurrentDay != Day;
+	const double PreviousSeconds = Clock->GetTotalGameSeconds();
+	CurrentDay = Day;
+	Clock->StartClock(TargetSeconds, UHotelPhaseSettings::Get()->TimeRate);
+	HandleTimeAdvanced(PreviousSeconds, TargetSeconds);
+
+	// 같은 영업일 내 이동 시 일일 기록 유지
+	if (bDayChanged)
+	{
+		OnDayStarted.Broadcast(CurrentDay);
+	}
+	return true;
+}
+#endif
+
 void UHotelPhaseSubsystem::ConfirmSettlement()
 {
 	if (!bRunActive || bEnteringSettlement || CurrentPhase != EHotelPhase::Settlement)

@@ -14,6 +14,12 @@
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 
+#if !UE_BUILD_SHIPPING
+#include "HAL/IConsoleManager.h"
+#include "Misc/StringOutputDevice.h"
+#include "Systems/Night/Night/Anomaly/AnomalyNightPlan.h"
+#endif
+
 namespace
 {
 	struct FNightTestWorld
@@ -38,6 +44,57 @@ namespace
 		}
 	};
 }
+
+#if !UE_BUILD_SHIPPING
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHotelDebugTimeTest, "TheLastCheckIn.Debug.SetGameTime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FHotelDebugTimeTest::RunTest(const FString& Parameters)
+{
+	// 2일차 밤 23시와 새벽 1시에 테스트 이벤트 예약
+	UDataTable* Schedule = NewObject<UDataTable>();
+	Schedule->RowStruct = FAnomalyScheduleRow::StaticStruct();
+	FAnomalyScheduleRow Row;
+	Row.Day = 2;
+	Row.EventId = TEXT("TestEvent");
+	Row.Hour = 23;
+	Schedule->AddRow(TEXT("BeforeMidnight"), Row);
+	Row.Hour = 1;
+	Schedule->AddRow(TEXT("AfterMidnight"), Row);
+	TGuardValue<TSoftObjectPtr<UDataTable>> OverrideSchedule(
+		GetMutableDefault<UHotelPhaseSettings>()->AnomalyScheduleTable, TSoftObjectPtr<UDataTable>(Schedule));
+
+	FNightTestWorld Fixture;
+	auto* Phase = Fixture.World->GetSubsystem<UHotelPhaseSubsystem>();
+	auto* Clock = Fixture.World->GetSubsystem<UGameClockSubsystem>();
+	Phase->StartRun();
+	auto Run = [this, &Fixture](const TCHAR* Command)
+	{
+		FStringOutputDevice Output;
+		TestTrue(Command, IConsoleManager::Get().ProcessUserConsoleInput(Command, Output, Fixture.World));
+		return FString(Output);
+	};
+
+	Run(TEXT("SetGameTime 2 14 00"));
+	TestEqual(TEXT("체크인 시간대"), Phase->GetCurrentDaySlot(), EDaySlot::CheckIn);
+	const FString Result = Run(TEXT("SetGameTime 2 0 50"));
+	TestEqual(TEXT("자정 이후 영업일 유지"), Phase->GetCurrentDay(), 2);
+	TestEqual(TEXT("2일차 새벽 00:50"), Clock->GetTotalGameSeconds(), 2 * 86400.0 + 50 * 60.0);
+	TestEqual(TEXT("야간 전환"), Phase->GetCurrentPhase(), EHotelPhase::Night);
+	TestTrue(TEXT("지난 예약 제외"), Result.Contains(TEXT("남은 예약 1건")));
+	TestTrue(TEXT("도착 시각 예약 유지"), Run(TEXT("SetGameTime 2 1 00")).Contains(TEXT("남은 예약 1건")));
+	TestTrue(TEXT("되감기 시 예약 복원"), Run(TEXT("SetGameTime 2 22 00")).Contains(TEXT("남은 예약 2건")));
+
+	const double Before = Clock->GetTotalGameSeconds();
+	for (const TCHAR* Invalid : {TEXT("SetGameTime 0 12 00"), TEXT("SetGameTime 2 05 30"),
+		TEXT("SetGameTime 2 24 00"), TEXT("SetGameTime 2 00 60"), TEXT("SetGameTime 2 0 5x")})
+	{
+		Run(Invalid);
+		TestEqual(Invalid, Clock->GetTotalGameSeconds(), Before);
+	}
+	return true;
+}
+#endif
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNightSettlementFlowTest, "TheLastCheckIn.Night.SettlementFlow",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

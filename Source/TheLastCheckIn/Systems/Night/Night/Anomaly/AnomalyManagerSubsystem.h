@@ -33,6 +33,11 @@ public:
 	UFUNCTION(BlueprintPure, Category="Night|Anomaly")
 	TArray<AAnomalyBase*> GetRunningAnomalies() const;
 
+#if !UE_BUILD_SHIPPING
+	// 시간 이동 후 남은 일정 갱신 및 예약 건수 반환
+	int32 RefreshDebugSchedule(bool bRewindSameDay);
+#endif
+
 private:
 	UFUNCTION() void HandleAnomalyStateChanged(AAnomalyBase* Anomaly, EAnomalyState OldState, EAnomalyState NewState);
 	UFUNCTION() void HandleTimeAdvanced(double PreviousSeconds, double CurrentSeconds);

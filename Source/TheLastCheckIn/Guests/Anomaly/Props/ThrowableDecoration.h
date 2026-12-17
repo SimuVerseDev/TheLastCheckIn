@@ -9,6 +9,9 @@ class USkeletalMeshComponent;
 class UStaticMeshComponent;
 class UArrowComponent;
 class APawn;
+class UPrimitiveComponent;
+class USoundBase;
+class USoundAttenuation;
 
 UCLASS(Blueprintable)
 class THELASTCHECKIN_API AThrowableDecoration : public AHKPhysicsPickupActor
@@ -17,6 +20,20 @@ class THELASTCHECKIN_API AThrowableDecoration : public AHKPhysicsPickupActor
 
 public:
     AThrowableDecoration();
+
+    virtual void NotifyPickedUp(AActor* InCarrier) override;
+
+    // 장식물을 던진 후 첫 충돌에 사용할 소리와 거리 감쇠
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Decoration|Audio")
+    TObjectPtr<USoundBase> ImpactSound;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Decoration|Audio")
+    TObjectPtr<USoundAttenuation> ImpactAttenuation;
+
+    // 가벼운 접촉을 제외할 최소 충격량
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Decoration|Audio",
+        meta = (ClampMin = "0.0"))
+    float MinImpactImpulse = 100.0f;
 
     // 손님이 물건을 바라볼 방향. 물건마다 별도의 타겟포인트를 배치하지 않는다.
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Decoration|Approach")
@@ -87,7 +104,14 @@ public:
     virtual bool CanUse_Implementation(AActor* Interactor) const override;
     virtual bool Use_Implementation(AActor* Interactor) override;
 
+protected:
+    virtual void BeginPlay() override;
+
 private:
+    UFUNCTION()
+    void OnDecorationHit(UPrimitiveComponent* HitComponent, AActor* OtherActor,
+        UPrimitiveComponent* OtherComponent, FVector NormalImpulse, const FHitResult& Hit);
+
     bool EnablePhysics();
     void ClearPhysicsVelocity();
 
@@ -96,4 +120,5 @@ private:
 
     bool bHeld = false;
     bool bPreparedForPickup = false;
+    bool bWaitingForImpact = false;
 };

@@ -3,6 +3,9 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/ArrowComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundAttenuation.h"
+#include "Sound/SoundBase.h"
 #include "Engine/StaticMesh.h"
 #include "AIController.h"
 #include "GameFramework/Pawn.h"
@@ -38,6 +41,41 @@ AThrowableDecoration::AThrowableDecoration()
     ApproachDirection->SetupAttachment(Mesh);
     ApproachDirection->SetHiddenInGame(true);
     ApproachDirection->SetCanEverAffectNavigation(false);
+}
+
+void AThrowableDecoration::BeginPlay()
+{
+    Super::BeginPlay();
+
+    Mesh->SetNotifyRigidBodyCollision(true);
+    Mesh->OnComponentHit.AddUniqueDynamic(this, &AThrowableDecoration::OnDecorationHit);
+}
+
+void AThrowableDecoration::NotifyPickedUp(AActor* InCarrier)
+{
+    // 플레이어가 정리할 때 충돌음 재생 방지
+    bWaitingForImpact = false;
+    Super::NotifyPickedUp(InCarrier);
+}
+
+void AThrowableDecoration::OnDecorationHit(
+    UPrimitiveComponent* HitComponent,
+    AActor* OtherActor,
+    UPrimitiveComponent* OtherComponent,
+    FVector NormalImpulse,
+    const FHitResult& Hit)
+{
+    if (!bWaitingForImpact || !IsValid(ImpactSound)
+        || NormalImpulse.SizeSquared() < FMath::Square(MinImpactImpulse))
+    {
+        return;
+    }
+
+    // 튕기거나 굴러갈 때 중복 재생 방지
+    bWaitingForImpact = false;
+    UGameplayStatics::PlaySoundAtLocation(
+        this, ImpactSound, Hit.ImpactPoint, FRotator::ZeroRotator,
+        1.0f, 1.0f, 0.0f, ImpactAttenuation);
 }
 
 bool AThrowableDecoration::TryBuildActionTransform(
@@ -128,6 +166,7 @@ bool AThrowableDecoration::TryReserve(UObject* Requester)
         return false;
     }
 
+    bWaitingForImpact = false;
     ReservedBy = Requester;
     return true;
 }
@@ -250,6 +289,7 @@ bool AThrowableDecoration::Throw(UObject* Requester, const FVector& Velocity)
     }
 
     ClearPhysicsVelocity();
+    bWaitingForImpact = true;
     Mesh->AddImpulse(Velocity, NAME_None, true);
     return true;
 }
