@@ -312,5 +312,6 @@ void UGuestDropDecorationBehavior::HandleThrow()
     }
 
     PropStage = EPropStage::OnGround;
+    Guest->OnDecorationThrown();
 }
 
