@@ -2,12 +2,14 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "InputCoreTypes.h"
 #include "TimerManager.h"
 #include "IntroCinematicDirector.generated.h"
 
 class ALevelSequenceActor;
 class APawn;
 class UAudioComponent;
+class UCinematicSkipWidget;
 class ULevelSequence;
 class ULevelSequencePlayer;
 class UPhoneSubtitleWidget;
@@ -31,6 +33,7 @@ struct FIntroCinematicSubtitleLine
  * 인트로 시네마틱을 재생하고, 전화 마커에서 멈춰 대사를 보여준 뒤 이어서 재생합니다.
  *
  * 흐름: PlayTo(마커) → OnPause → 음성 재생 + StartTime마다 자막 → 음성 종료 → PlayTo(끝) → 플레이어 전환
+ * 스킵: SkipKey를 SkipHoldDuration 동안 누르면 페이드 아웃 → 마지막 프레임 직전으로 점프 → 플레이어 전환 → 페이드 인
  * 전화 대사는 HotelPhoneActor를 거치지 않습니다. 그 액터는 받는 순간
  * 뷰 타깃을 자기 카메라로 바꾸므로 시퀀서 카메라와 충돌합니다.
  */
@@ -64,6 +67,24 @@ class THELASTCHECKIN_API AIntroCinematicDirector : public AActor
 	UPROPERTY(EditAnywhere, Category = "Cinematic|Phone", meta = (ClampMin = "0.1", Units = "s"))
 	float FallbackLineHold = 3.f;
 
+	// 시네마틱을 건너뛸 수 있는지 여부
+	UPROPERTY(EditAnywhere, Category = "Cinematic|Skip")
+	bool bAllowSkip = true;
+
+	UPROPERTY(EditAnywhere, Category = "Cinematic|Skip", meta = (EditCondition = "bAllowSkip"))
+	FKey SkipKey = EKeys::SpaceBar;
+
+	// 이 시간 동안 SkipKey를 누르고 있어야 건너뜁니다.
+	UPROPERTY(EditAnywhere, Category = "Cinematic|Skip", meta = (EditCondition = "bAllowSkip", ClampMin = "0.1", Units = "s"))
+	float SkipHoldDuration = 1.f;
+
+	// 건너뛸 때 페이드 아웃·인에 각각 걸리는 시간
+	UPROPERTY(EditAnywhere, Category = "Cinematic|Skip", meta = (EditCondition = "bAllowSkip", ClampMin = "0", Units = "s"))
+	float SkipFadeDuration = 0.3f;
+
+	UPROPERTY(EditAnywhere, Category = "Cinematic|Skip", meta = (EditCondition = "bAllowSkip"))
+	FText SkipPromptText = FText::FromString(TEXT("Space 길게 눌러 건너뛰기"));
+
 	// ── 런타임 상태 ──────────────────────────────
 
 	enum class EPhase : uint8
@@ -89,6 +110,17 @@ class THELASTCHECKIN_API AIntroCinematicDirector : public AActor
 	UPROPERTY(Transient)
 	TObjectPtr<UPhoneSubtitleWidget> SubtitleWidget;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UCinematicSkipWidget> SkipWidget;
+
+	// SkipKey를 누르고 있는지, 얼마나 눌렀는지(초)
+	bool bSkipKeyHeld = false;
+	float SkipHoldTime = 0.f;
+	// 건너뛰기를 시작했는지. 페이드 아웃 중 들어오는 시퀀스 콜백을 무시합니다.
+	bool bSkipping = false;
+	// 페이드 아웃이 끝나면 마지막 프레임으로 점프하는 타이머
+	FTimerHandle SkipFadeTimer;
+
 	// 지금 화면에 나와 있는 자막 줄
 	int32 LineIndex = INDEX_NONE;
 	// 다음 자막 줄을 띄우는 타이머
@@ -106,11 +138,16 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void Tick(float DeltaSeconds) override;
 
 public:
 	// 시네마틱을 처음부터 재생합니다. 이미 재생 중이면 무시합니다.
 	UFUNCTION(BlueprintCallable, Category = "Cinematic")
 	void StartCinematic();
+
+	// 재생 중인 시네마틱을 건너뜁니다. 재생 중이 아니거나 이미 건너뛰는 중이면 무시합니다.
+	UFUNCTION(BlueprintCallable, Category = "Cinematic")
+	void SkipCinematic();
 
 private:
 	UFUNCTION()
@@ -134,6 +171,14 @@ private:
 	void CompleteHandoff();
 	// 그다음 틱: 갱신된 머리 포즈로 위치를 다시 맞추고 오차를 기록합니다.
 	void CorrectPawnEyeOffset();
+
+	// 스킵 입력과 안내 위젯을 켜고 끕니다.
+	void BeginSkipInput();
+	void EndSkipInput();
+	void HandleSkipPressed();
+	void HandleSkipReleased();
+	// 페이드 아웃이 끝난 뒤: 마지막 프레임 직전으로 점프합니다.
+	void JumpToEndAfterSkip();
 
 	// 플레이어 눈 카메라가 HandoffCameraLocation에 오도록 Pawn을 옮기고, 옮기기 전 오차(cm)를 돌려줍니다.
 	float PlacePawnEyeAtHandoffCamera(APawn* Pawn) const;

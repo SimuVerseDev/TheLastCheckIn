@@ -2,6 +2,8 @@
 
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Cinematic/UI/CinematicSkipWidget.h"
+#include "Components/InputComponent.h"
 #include "Components/AudioComponent.h"
 #include "Core/UI/UILayers.h"
 #include "Kismet/GameplayStatics.h"
@@ -15,7 +17,9 @@
 
 AIntroCinematicDirector::AIntroCinematicDirector()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	// 스킵 게이지를 채울 때만 틱을 켭니다.
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 }
 
 void AIntroCinematicDirector::BeginPlay()
@@ -31,6 +35,8 @@ void AIntroCinematicDirector::BeginPlay()
 void AIntroCinematicDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	CleanupPhoneDialogue();
+	EndSkipInput();
+	GetWorldTimerManager().ClearTimer(SkipFadeTimer);
 
 	if (SequencePlayer)
 	{
@@ -101,10 +107,171 @@ void AIntroCinematicDirector::StartCinematic()
 	SequencePlayer->PlayTo(
 		FMovieSceneSequencePlaybackParams(PhoneMarkerName, EUpdatePositionMethod::Play),
 		PlayToParams);
+
+	BeginSkipInput();
+}
+
+void AIntroCinematicDirector::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (bSkipping)
+	{
+		return;
+	}
+
+	// 누르는 동안 차오르고, 떼면 두 배 속도로 줄어듭니다.
+	SkipHoldTime = bSkipKeyHeld
+		? SkipHoldTime + DeltaSeconds
+		: FMath::Max(0.f, SkipHoldTime - DeltaSeconds * 2.f);
+
+	const float Progress = SkipHoldTime / SkipHoldDuration;
+
+	if (SkipWidget)
+	{
+		SkipWidget->SetProgress(Progress);
+	}
+
+	if (Progress >= 1.f)
+	{
+		SkipCinematic();
+	}
+}
+
+void AIntroCinematicDirector::BeginSkipInput()
+{
+	if (!bAllowSkip)
+	{
+		return;
+	}
+
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+
+	if (!PC)
+	{
+		return;
+	}
+
+	EnableInput(PC);
+
+	if (InputComponent)
+	{
+		// 시네마틱 중에는 아래쪽(Pawn 등) 입력이 끼어들지 않게 막습니다.
+		InputComponent->bBlockInput = true;
+		InputComponent->BindKey(SkipKey, IE_Pressed, this, &ThisClass::HandleSkipPressed);
+		InputComponent->BindKey(SkipKey, IE_Released, this, &ThisClass::HandleSkipReleased);
+	}
+
+	SkipWidget = CreateWidget<UCinematicSkipWidget>(PC, UCinematicSkipWidget::StaticClass());
+
+	if (SkipWidget)
+	{
+		SkipWidget->SetPromptText(SkipPromptText);
+		SkipWidget->SetProgress(0.f);
+		SkipWidget->AddToViewport(UCinematicSkipWidget::ViewportZOrder);
+	}
+
+	bSkipKeyHeld = false;
+	SkipHoldTime = 0.f;
+	SetActorTickEnabled(true);
+}
+
+void AIntroCinematicDirector::EndSkipInput()
+{
+	SetActorTickEnabled(false);
+	bSkipKeyHeld = false;
+	SkipHoldTime = 0.f;
+
+	if (InputComponent)
+	{
+		InputComponent->ClearActionBindings();
+		InputComponent->KeyBindings.Reset();
+	}
+
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+	{
+		DisableInput(PC);
+	}
+
+	if (SkipWidget)
+	{
+		SkipWidget->RemoveFromParent();
+		SkipWidget = nullptr;
+	}
+}
+
+void AIntroCinematicDirector::HandleSkipPressed()
+{
+	bSkipKeyHeld = true;
+}
+
+void AIntroCinematicDirector::HandleSkipReleased()
+{
+	bSkipKeyHeld = false;
+}
+
+void AIntroCinematicDirector::SkipCinematic()
+{
+	const bool bPlaying = Phase == EPhase::PlayingToPhone
+		|| Phase == EPhase::PhoneDialogue
+		|| Phase == EPhase::PlayingToEnd;
+
+	if (!bPlaying || bSkipping || !SequencePlayer)
+	{
+		return;
+	}
+
+	bSkipping = true;
+	EndSkipInput();
+	CleanupPhoneDialogue();
+
+	// 페이드 아웃 동안 화면을 멈춰 둡니다. 이때 오는 OnPause는 bSkipping으로 무시합니다.
+	SequencePlayer->Pause();
+
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+
+	if (PC && PC->PlayerCameraManager && SkipFadeDuration > 0.f)
+	{
+		PC->PlayerCameraManager->StartCameraFade(
+			0.f, 1.f, SkipFadeDuration, FLinearColor::Black, false, true);
+
+		GetWorldTimerManager().SetTimer(
+			SkipFadeTimer, this, &ThisClass::JumpToEndAfterSkip, SkipFadeDuration, false);
+	}
+	else
+	{
+		JumpToEndAfterSkip();
+	}
+}
+
+void AIntroCinematicDirector::JumpToEndAfterSkip()
+{
+	if (!SequencePlayer)
+	{
+		return;
+	}
+
+	Phase = EPhase::Finished;
+
+	// 끝까지 재생할 때와 같은 이유로 마지막 프레임 하나 앞에 둡니다(Camera Cut 유지).
+	// Jump는 이벤트 트랙을 실행하지 않고 그 프레임 상태만 평가합니다.
+	const FQualifiedFrameTime EndTime = SequencePlayer->GetEndTime();
+	const FFrameTime LastFrame(EndTime.Time.FrameNumber - 1);
+
+	SequencePlayer->SetPlaybackPosition(
+		FMovieSceneSequencePlaybackParams(LastFrame, EUpdatePositionMethod::Jump));
+
+	// 점프한 프레임의 카메라가 반영된 뒤 읽도록 다음 틱에 넘깁니다.
+	GetWorldTimerManager().SetTimerForNextTick(this, &ThisClass::HandoffToPlayer);
 }
 
 void AIntroCinematicDirector::HandleSequencePaused()
 {
+	if (bSkipping)
+	{
+		return;
+	}
+
 	// OnPause는 다른 이유로도 호출될 수 있으므로 목표 지점으로 가던 중일 때만 반응합니다.
 	if (Phase == EPhase::PlayingToPhone)
 	{
@@ -268,6 +435,9 @@ void AIntroCinematicDirector::CleanupPhoneDialogue()
 
 void AIntroCinematicDirector::HandoffToPlayer()
 {
+	// 스킵 여부와 상관없이 여기부터는 건너뛸 수 없습니다.
+	EndSkipInput();
+
 	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
 	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
 
@@ -323,6 +493,13 @@ void AIntroCinematicDirector::CompleteHandoff()
 
 	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
 	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+
+	// 스킵으로 어두워진 화면을 되돌립니다. Pawn이 없어 아래에서 끝나더라도 화면이 검게 남지 않게 먼저 합니다.
+	if (bSkipping && PC && PC->PlayerCameraManager)
+	{
+		PC->PlayerCameraManager->StartCameraFade(
+			1.f, 0.f, SkipFadeDuration, FLinearColor::Black, false, false);
+	}
 
 	if (!PC || !Pawn)
 	{
